@@ -141,7 +141,7 @@ public class CustomerDAO {
         String[] parts = storedHash.split(":");
 
         if (parts.length != 3) {
-            return false;
+            return password.equals(storedHash);
         }
 
         int iterations = Integer.parseInt(parts[0]);
