@@ -893,4 +893,29 @@ public class ReservationDAO {
     }
 
 
+    //checks if the reservation is expired
+    public int expirePastReservations() {
+
+        String sql =
+                "UPDATE Reservation " +
+                        "SET BookingStatus = 'Expired' " +
+                        "WHERE (BookingDate < CURRENT_DATE " +
+                        "OR (BookingDate = CURRENT_DATE AND EndTime <= CURRENT_TIME)) " +
+                        "AND BookingStatus IN ('Pending', 'Confirmed')";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            return statement.executeUpdate();
+
+        } catch (SQLException e) {
+
+            System.out.println(
+                    "Error expiring past reservations: " + e.getMessage()
+            );
+
+            return -1;
+        }
+    }
+
 }

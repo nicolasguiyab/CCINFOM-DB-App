@@ -59,6 +59,8 @@ public class RegistrationServer {
         server.createContext("/api/customer-reservations",
                 RegistrationServer::handleGetCustomerReservations);
 
+        runReservationExpirationCheck();
+
         server.start();
 
         System.out.println("Study Hub server started!");
@@ -574,6 +576,7 @@ public class RegistrationServer {
             java.sql.Date bookingDate =
                     java.sql.Date.valueOf(data.get("bookingDate"));
 
+            runReservationExpirationCheck();
             ReservationDAO dao = new ReservationDAO();
 
             ArrayList<Map<String, String>> slots =
@@ -655,6 +658,7 @@ public class RegistrationServer {
                 return;
             }
 
+            runReservationExpirationCheck();
             ReservationDAO dao = new ReservationDAO();
 
             ArrayList<Map<String, String>> reservations =
@@ -743,6 +747,8 @@ public class RegistrationServer {
                 return;
             }
 
+            runReservationExpirationCheck();
+
             ReservationDAO dao = new ReservationDAO();
 
             ArrayList<Map<String, String>> reservations =
@@ -815,6 +821,20 @@ public class RegistrationServer {
 
             sendResponse(exchange, 500,
                     "Unable to retrieve customer reservations.");
+        }
+    }
+
+
+    private static void runReservationExpirationCheck() {
+
+        ReservationDAO reservationDAO = new ReservationDAO();
+
+        int expiredCount = reservationDAO.expirePastReservations();
+
+        if (expiredCount > 0) {
+            System.out.println(
+                    expiredCount + " past reservation(s) marked as Expired."
+            );
         }
     }
 
