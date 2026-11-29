@@ -56,6 +56,9 @@ public class RegistrationServer {
         server.createContext("/api/monthly-reservations",
                 RegistrationServer::handleGetMonthlyReservations);
 
+        server.createContext("/api/customer-reservations",
+                RegistrationServer::handleGetCustomerReservations);
+
         server.start();
 
         System.out.println("Study Hub server started!");
@@ -74,6 +77,7 @@ public class RegistrationServer {
 
         exchange.getResponseHeaders().set(
                 "Access-Control-Allow-Headers", "Content-Type");
+
 
         if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
             exchange.sendResponseHeaders(204, -1);
@@ -711,6 +715,109 @@ public class RegistrationServer {
             );
         }
     }
+
+
+    private static void handleGetCustomerReservations(HttpExchange exchange)
+            throws IOException {
+
+        addCorsHeaders(exchange);
+
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            String query = exchange.getRequestURI().getRawQuery();
+            Map<String, String> data = parseFormData(query);
+
+            int customerID = Integer.parseInt(data.get("customerID"));
+
+            if (customerID <= 0) {
+                sendResponse(exchange, 400, "Invalid Customer ID.");
+                return;
+            }
+
+            ReservationDAO dao = new ReservationDAO();
+
+            ArrayList<Map<String, String>> reservations =
+                    dao.getCustomerReservationDetails(customerID);
+
+            StringBuilder json = new StringBuilder("[");
+
+            for (int i = 0; i < reservations.size(); i++) {
+
+                Map<String, String> reservation = reservations.get(i);
+
+                if (i > 0) {
+                    json.append(",");
+                }
+
+                json.append("{")
+                        .append("\"bookingID\":\"")
+                        .append(jsonEscape(reservation.get("bookingID")))
+                        .append("\",")
+
+                        .append("\"bookingDate\":\"")
+                        .append(jsonEscape(reservation.get("bookingDate")))
+                        .append("\",")
+
+                        .append("\"startTime\":\"")
+                        .append(jsonEscape(reservation.get("startTime")))
+                        .append("\",")
+
+                        .append("\"endTime\":\"")
+                        .append(jsonEscape(reservation.get("endTime")))
+                        .append("\",")
+
+                        .append("\"bookingStatus\":\"")
+                        .append(jsonEscape(reservation.get("bookingStatus")))
+                        .append("\",")
+
+                        .append("\"paymentStatus\":\"")
+                        .append(jsonEscape(reservation.get("paymentStatus")))
+                        .append("\",")
+
+                        .append("\"totalPrice\":\"")
+                        .append(jsonEscape(reservation.get("totalPrice")))
+                        .append("\",")
+
+                        .append("\"spaceType\":\"")
+                        .append(jsonEscape(reservation.get("spaceType")))
+                        .append("\",")
+
+                        .append("\"branchName\":\"")
+                        .append(jsonEscape(reservation.get("branchName")))
+                        .append("\"")
+
+                        .append("}");
+            }
+
+            json.append("]");
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+            );
+
+            sendResponse(exchange, 200, json.toString());
+
+        } catch (NumberFormatException e) {
+            sendResponse(exchange, 400, "Invalid Customer ID.");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            sendResponse(exchange, 500,
+                    "Unable to retrieve customer reservations.");
+        }
+    }
+
 
 
 }

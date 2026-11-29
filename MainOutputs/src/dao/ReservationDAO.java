@@ -824,5 +824,73 @@ public class ReservationDAO {
         return reservations;
     }
 
+    //retrieves reservations only to that specific customer
+    public ArrayList<Map<String, String>> getCustomerReservationDetails(int customerID) {
+
+        ArrayList<Map<String, String>> reservations = new ArrayList<>();
+
+        String sql =
+                "SELECT r.BookingID, r.BookingDate, r.StartTime, r.EndTime, " +
+                        "r.BookingStatus, r.PaymentStatus, r.TotalPrice, " +
+                        "s.SpaceType, b.BranchName " +
+                        "FROM Reservation r " +
+                        "JOIN StudySpace s ON r.SpaceID = s.SpaceID " +
+                        "JOIN HubBranch b ON s.BranchID = b.BranchID " +
+                        "WHERE r.CustomerID = ? " +
+                        "ORDER BY r.BookingDate DESC, r.StartTime DESC";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, customerID);
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                while (result.next()) {
+
+                    Map<String, String> reservation = new HashMap<>();
+
+                    reservation.put("bookingID",
+                            String.valueOf(result.getInt("BookingID")));
+
+                    reservation.put("bookingDate",
+                            result.getDate("BookingDate").toString());
+
+                    reservation.put("startTime",
+                            result.getTime("StartTime").toString());
+
+                    reservation.put("endTime",
+                            result.getTime("EndTime").toString());
+
+                    reservation.put("bookingStatus",
+                            result.getString("BookingStatus"));
+
+                    reservation.put("paymentStatus",
+                            result.getString("PaymentStatus"));
+
+                    reservation.put("totalPrice",
+                            result.getBigDecimal("TotalPrice").toPlainString());
+
+                    reservation.put("spaceType",
+                            result.getString("SpaceType"));
+
+                    reservation.put("branchName",
+                            result.getString("BranchName"));
+
+                    reservations.add(reservation);
+                }
+
+            }
+
+        } catch (SQLException e) {
+            System.out.println(
+                    "Error retrieving customer reservation details: "
+                            + e.getMessage()
+            );
+        }
+
+        return reservations;
+    }
+
 
 }

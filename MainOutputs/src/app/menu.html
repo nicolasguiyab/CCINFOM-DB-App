@@ -22,17 +22,28 @@
 
   <main class="container">
     <!-- Highlight Banner for Active Unpaid Reservation -->
-    <section class="banner">
+
+    <section class="banner" id="upcomingReservationBanner">
       <div>
-        <div class="badge-group">
-          <span class="badge badge-info">Reserved</span>
-          <span class="badge badge-warning">Unpaid — Pay Online or In-Store</span>
-        </div>
-        <h2>Upcoming Reservation — Ortigas Branch</h2>
-        <p>Quiet Desk #4 • Nov 22, 2026 • 1:00 PM – 4:00 PM (3 hrs) • <strong>₱450.00</strong></p>
+        <div class="badge-group" id="upcomingBadges"></div>
+
+        <h2 id="upcomingTitle">Loading your reservations...</h2>
+
+        <p id="upcomingDetails">
+          Please wait while we retrieve your bookings.
+        </p>
       </div>
-      <a href="payment.html" class="btn btn-primary">Pay Online Now</a>
+
+      <a
+              href="payment.html"
+              class="btn btn-primary"
+              id="upcomingPayButton"
+              hidden
+      >
+        Pay Online Now
+      </a>
     </section>
+
 
     <!-- Quick Action Cards -->
     <section class="section">
@@ -78,31 +89,15 @@
               <th>Action</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td>#RES-1042</td>
-              <td>Ortigas Branch</td>
-              <td>Quiet Desk #4</td>
-              <td>Nov 22, 2026 (1:00 PM – 4:00 PM)</td>
-              <td>₱450.00</td>
-              <td><span class="badge badge-info">Reserved</span></td>
-              <td><span class="badge badge-warning">Unpaid (In-Store / Web)</span></td>
-              <td><a href="payment.html" class="btn btn-sm btn-primary">Pay Online</a></td>
-            </tr>
-            <tr>
-              <td>#RES-1018</td>
-              <td>Taft Branch</td>
-              <td>Group Room B</td>
-              <td>Nov 18, 2026 (2:00 PM – 5:00 PM)</td>
-              <td>₱900.00</td>
-              <td><span class="badge badge-info">Reserved</span></td>
-              <td><span class="badge badge-success">Paid (GCash)</span></td>
-              <td><span class="muted">Settled</span></td>
-            </tr>
+          <tbody id="reservationTableBody">
+          <tr>
+            <td colspan="8">Loading your reservations...</td>
+          </tr>
           </tbody>
         </table>
       </div>
     </section>
   </main>
+  <script src="menu.js"></script>
 </body>
 </html>
