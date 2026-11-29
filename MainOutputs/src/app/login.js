@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             alert("Login successful!");
 
-            window.location.href = "./reservation.html";
+            window.location.href = "menu.html";
 
         } catch (error) {
             console.error("Login error:", error);

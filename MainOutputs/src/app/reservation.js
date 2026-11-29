@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
 
     // =====================================
@@ -63,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!customerID) {
             alert("Please log in first.");
-            window.location.href = "./login.html";
+            window.location.href = "login.html";
             return;
         }
 
@@ -705,8 +704,8 @@ document.addEventListener("DOMContentLoaded", () => {
     generateCalendar();
 
     // ================================
-// SUBMIT RESERVATION
-// ================================
+    // SUBMIT RESERVATION
+    // ================================
 
     const reservationForm = document.getElementById("reservationForm");
     const confirmButton = document.getElementById("confirmReservation");
@@ -767,28 +766,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             alert(message);
 
-            // Reset reservation selections
-            branchSelect.value = "";
-
-            spaceSelect.innerHTML =
-                '<option value="">Choose a branch first</option>';
-
-            spaceSelect.disabled = true;
-
-            reservationForm.reset();
-
-            hourlyRateDisplay.dataset.rate = "0";
-            hourlyRateDisplay.textContent = "₱0.00";
-
-            durationDisplay.textContent = "0 hours";
-            totalPriceDisplay.textContent = "₱0.00";
-
-            selectedDate.textContent = "None";
-
-            // Restore the logged-in customer's information
-            await loadCustomerInformation();
-
-            generateCalendar();
+            // Redirect to payment page after successful reservation
+            window.location.href = "payment.html";
 
         } catch (error) {
 
@@ -1009,5 +988,3 @@ document.addEventListener("DOMContentLoaded", () => {
     loadBranches();
 
 });
-
-
