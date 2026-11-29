@@ -442,6 +442,8 @@ public class RegistrationServer {
         }
 
         try {
+            runReservationExpirationCheck();
+
             String requestBody = new String(
                     exchange.getRequestBody().readAllBytes(),
                     StandardCharsets.UTF_8
