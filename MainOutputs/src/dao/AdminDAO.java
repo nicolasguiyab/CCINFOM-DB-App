@@ -12,6 +12,11 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import java.sql.Date;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class AdminDAO {
 
@@ -147,5 +152,81 @@ public class AdminDAO {
         }
 
         return false;
+    }
+
+    public Map<String, Object> getDashboardSummary() {
+
+        Map<String, Object> summary = new HashMap<>();
+
+        String[] queries = {
+                "SELECT COUNT(*) FROM Reservation",
+                "SELECT COUNT(*) FROM Customer",
+                "SELECT COUNT(*) FROM StudySpace WHERE SpaceStatus = 'Available'",
+                "SELECT COALESCE(SUM(TotalPrice), 0) FROM Reservation WHERE PaymentStatus = 'Paid'"
+        };
+
+        String[] keys = {
+                "totalReservations",
+                "totalCustomers",
+                "availableSpaces",
+                "totalRevenue"
+        };
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            for (int i = 0; i < queries.length; i++) {
+
+                try (PreparedStatement statement =
+                             connection.prepareStatement(queries[i]);
+                     ResultSet result = statement.executeQuery()) {
+
+                    if (result.next()) {
+                        summary.put(keys[i], result.getDouble(1));
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error loading dashboard summary: " + e.getMessage());
+        }
+
+        return summary;
+    }
+
+
+    public List<Map<String, Object>> getRecentReservations() {
+
+        List<Map<String, Object>> reservations = new ArrayList<>();
+
+        String sql =
+                "SELECT BookingID, CustomerID, BookingDate, BookingStatus " +
+                        "FROM Reservation " +
+                        "ORDER BY BookingID DESC LIMIT 5";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+
+            while (result.next()) {
+
+                Map<String, Object> reservation = new HashMap<>();
+
+                reservation.put("bookingID", result.getInt("BookingID"));
+                reservation.put("customerID", result.getInt("CustomerID"));
+
+                Date bookingDate = result.getDate("BookingDate");
+                reservation.put("bookingDate",
+                        bookingDate != null ? bookingDate.toString() : "");
+
+                reservation.put("status", result.getString("BookingStatus"));
+
+                reservations.add(reservation);
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error loading recent reservations: " + e.getMessage());
+        }
+
+        return reservations;
     }
 }

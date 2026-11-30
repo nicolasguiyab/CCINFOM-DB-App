@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub | Admin Dashboard</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<div class="admin-layout">
+
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+        <h2>StudyHub</h2>
+        <p class="sidebar-label">ADMIN PANEL</p>
+
+        <nav>
+            <a href="admin-dashboard.html" class="active">Dashboard</a>
+            <a href="admin-reservations.html">Reservations</a>
+            <a href="admin-customers.html">Customers</a>
+            <a href="admin-spaces.html">Study Spaces</a>
+            <a href="admin-reports.html">Reports</a>
+        </nav>
+
+        <button id="logoutButton">Log Out</button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+
+        <header class="admin-header">
+            <div>
+                <h1>Dashboard</h1>
+                <p>Welcome to the StudyHub Administration Panel.</p>
+            </div>
+
+            <div class="admin-profile">
+                Administrator
+            </div>
+        </header>
+
+        <!-- Summary Cards -->
+        <section class="dashboard-cards">
+
+            <div class="dashboard-card">
+                <h3>Total Reservations</h3>
+                <p id="totalReservations">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Total Customers</h3>
+                <p id="totalCustomers">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Available Spaces</h3>
+                <p id="availableSpaces">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Total Revenue</h3>
+                <p id="totalRevenue">₱0.00</p>
+            </div>
+
+        </section>
+
+        <!-- Recent Reservations -->
+        <section class="dashboard-section">
+            <h2>Recent Reservations</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Customer ID</th>
+                        <th>Booking Date</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="recentReservations">
+                    <tr>
+                        <td colspan="4">
+                            Reservation data will appear here.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<script src="admin-dashboard.js"></script>
+
+</body>
+</html>

@@ -20,6 +20,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ArrayList;
+import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 public class RegistrationServer {
 
@@ -65,6 +69,11 @@ public class RegistrationServer {
 
         server.createContext("/api/admin-login",
                 RegistrationServer::handleAdminLogin);
+
+        server.createContext("/api/admin-dashboard",
+                RegistrationServer::handleAdminDashboard);
+
+        server.createContext("/", RegistrationServer::handleStaticFiles);
 
         runReservationExpirationCheck();
 
@@ -962,6 +971,146 @@ public class RegistrationServer {
                     "{\"success\":false,\"message\":\"Invalid username or password\"}");
         }
     }
+
+
+    private static void handleAdminDashboard(HttpExchange exchange)
+            throws IOException {
+
+        if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+            sendResponse(exchange, 405, "Method not allowed");
+            return;
+        }
+
+        AdminDAO adminDAO = new AdminDAO();
+
+        Map<String, Object> summary = adminDAO.getDashboardSummary();
+
+        List<Map<String, Object>> reservations =
+                adminDAO.getRecentReservations();
+
+        StringBuilder json = new StringBuilder();
+
+        json.append("{");
+
+        json.append("\"totalReservations\":")
+                .append(summary.getOrDefault("totalReservations", 0));
+
+        json.append(",\"totalCustomers\":")
+                .append(summary.getOrDefault("totalCustomers", 0));
+
+        json.append(",\"availableSpaces\":")
+                .append(summary.getOrDefault("availableSpaces", 0));
+
+        json.append(",\"totalRevenue\":")
+                .append(summary.getOrDefault("totalRevenue", 0));
+
+        json.append(",\"recentReservations\":[");
+
+        for (int i = 0; i < reservations.size(); i++) {
+
+            Map<String, Object> reservation = reservations.get(i);
+
+            if (i > 0) {
+                json.append(",");
+            }
+
+            json.append("{")
+                    .append("\"bookingID\":")
+                    .append(reservation.get("bookingID"))
+                    .append(",\"customerID\":")
+                    .append(reservation.get("customerID"))
+                    .append(",\"bookingDate\":\"")
+                    .append(jsonEscape(String.valueOf(
+                            reservation.get("bookingDate")
+                    )))
+                    .append("\",\"status\":\"")
+                    .append(jsonEscape(String.valueOf(
+                            reservation.get("status")
+                    )))
+                    .append("\"}");
+        }
+
+        json.append("]}");
+
+        exchange.getResponseHeaders().set(
+                "Content-Type", "application/json; charset=UTF-8"
+        );
+
+        sendResponse(exchange, 200, json.toString());
+    }
+
+
+    private static void handleStaticFiles(HttpExchange exchange)
+            throws IOException {
+
+        if (!exchange.getRequestMethod().equalsIgnoreCase("GET")
+                && !exchange.getRequestMethod().equalsIgnoreCase("HEAD")) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        // Frontend files are located in MainOutputs/src/app
+        Path webRoot = Paths.get("MainOutputs", "src", "app")
+                .toAbsolutePath().normalize();
+
+        String requestedPath = exchange.getRequestURI().getPath();
+
+        if (requestedPath.equals("/")) {
+            requestedPath = "/login.html";
+        }
+
+        Path filePath = webRoot.resolve(
+                requestedPath.substring(1)
+        ).normalize();
+
+        // Prevent access to files outside the frontend directory.
+        if (!filePath.startsWith(webRoot)) {
+            sendResponse(exchange, 403, "Access denied.");
+            return;
+        }
+
+        if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+            sendResponse(exchange, 404, "File not found.");
+            return;
+        }
+
+        String fileName = filePath.getFileName().toString();
+
+        String contentType = "application/octet-stream";
+
+        if (fileName.endsWith(".html")) {
+            contentType = "text/html; charset=UTF-8";
+        } else if (fileName.endsWith(".css")) {
+            contentType = "text/css; charset=UTF-8";
+        } else if (fileName.endsWith(".js")) {
+            contentType = "application/javascript; charset=UTF-8";
+        } else if (fileName.endsWith(".png")) {
+            contentType = "image/png";
+        } else if (fileName.endsWith(".jpg")
+                || fileName.endsWith(".jpeg")) {
+            contentType = "image/jpeg";
+        }
+
+        byte[] fileContent = Files.readAllBytes(filePath);
+
+        exchange.getResponseHeaders().set(
+                "Content-Type", contentType
+        );
+
+        if (exchange.getRequestMethod().equalsIgnoreCase("HEAD")) {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+            return;
+        }
+
+        exchange.sendResponseHeaders(200, fileContent.length);
+
+        try (OutputStream output = exchange.getResponseBody()) {
+            output.write(fileContent);
+        }
+    }
+
+
 
 
 }
