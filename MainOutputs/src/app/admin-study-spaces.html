@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Spaces | StudyHub Admin</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<div class="admin-container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <h2>StudyHub</h2>
+        <p>ADMIN PANEL</p>
+
+        <nav>
+            <a href="admin-dashboard.html">Dashboard</a>
+            <a href="admin-reservations.html">Reservations</a>
+            <a href="admin-customers.html">Customers</a>
+            <a href="admin-study-spaces.html" class="active">Study Spaces</a>
+            <a href="admin-reports.html">Reports</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <header class="admin-header">
+            <div>
+                <h1>Study Spaces</h1>
+                <p>Manage StudyHub's study spaces and availability.</p>
+            </div>
+
+            <span class="admin-profile">Administrator</span>
+        </header>
+
+        <!-- Study Space Management -->
+        <section class="content-card">
+
+            <div class="section-header">
+                <h2>Study Space List</h2>
+
+                <button id="addSpaceButton">
+                    + Add Study Space
+                </button>
+            </div>
+
+
+            <!-- Add Study Space Form -->
+            <div id="addSpaceForm" class="content-card" style="display: none;">
+
+                <h2>Add New Study Space</h2>
+
+                <form id="studySpaceForm">
+
+                    <label for="branchID">Branch</label>
+                    <select id="branchID" name="branchID" required>
+                        <option value="">Select Branch</option>
+                    </select>
+
+                    <label for="spaceType">Space Type</label>
+                    <select id="spaceType" name="spaceType" required>
+                        <option value="">Select Space Type</option>
+                        <option value="Desk">Desk</option>
+                        <option value="Cubicle">Cubicle</option>
+                        <option value="Meeting Room">Meeting Room</option>
+                    </select>
+
+                    <label for="capacity">Capacity</label>
+                    <input
+                            type="number"
+                            id="capacity"
+                            name="capacity"
+                            min="1"
+                            required
+                    >
+
+                    <label for="hourlyRate">Hourly Rate (₱)</label>
+                    <input
+                            type="number"
+                            id="hourlyRate"
+                            name="hourlyRate"
+                            min="0"
+                            step="0.01"
+                            required
+                    >
+
+                    <label for="discountPercent">Discount (%)</label>
+                    <input
+                            type="number"
+                            id="discountPercent"
+                            name="discountPercent"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value="0"
+                            required
+                    >
+
+                    <label for="amenities">Amenities</label>
+                    <textarea
+                            id="amenities"
+                            name="amenities"
+                            placeholder="Example: Power Outlet, Wifi, Lamp"
+                    ></textarea>
+
+                    <label for="spaceStatus">Status</label>
+                    <select id="spaceStatus" name="spaceStatus" required>
+                        <option value="Available">Available</option>
+                        <option value="Occupied">Occupied</option>
+                        <option value="Under Maintenance">Under Maintenance</option>
+                    </select>
+
+                    <button type="submit">Save Study Space</button>
+                    <button type="button" id="cancelAddSpace">Cancel</button>
+
+                </form>
+            </div>
+
+
+            <!-- Search -->
+            <input
+                    type="text"
+                    id="searchSpace"
+                    placeholder="Search study spaces..."
+            >
+
+            <!-- Table -->
+            <div class="table-container">
+                <table>
+                    <thead id="spaceTableHead">
+                    <tr>
+                        <th>Space ID</th>
+                        <th>Branch ID</th>
+                        <th>Space Type</th>
+                        <th>Capacity</th>
+                        <th>Hourly Rate</th>
+                        <th>Discount (%)</th>
+                        <th>Amenities</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="spaceTableBody">
+                    <tr>
+                        <td colspan="9">
+                            Loading study spaces...
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script src="admin-study-spaces.js"></script>
+
+</body>
+</html>

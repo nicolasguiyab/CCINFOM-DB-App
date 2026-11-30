@@ -9,6 +9,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.sql.Statement;
 
 public class StudySpaceDAO {
 
@@ -251,5 +255,89 @@ public class StudySpaceDAO {
         }
 
         return spaces;
+    }
+
+    public List<Map<String, Object>> getAllStudySpacesForAdmin() {
+
+        List<Map<String, Object>> spaces = new ArrayList<>();
+
+        String sql =
+                "SELECT s.SpaceID, s.BranchID, b.BranchName, " +
+                        "s.SpaceType, s.Capacity, s.HourlyRate, " +
+                        "s.DiscountPercent, s.Amenities, s.SpaceStatus " +
+                        "FROM StudySpace s " +
+                        "JOIN HubBranch b ON s.BranchID = b.BranchID " +
+                        "ORDER BY s.SpaceID";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+
+            while (result.next()) {
+
+                Map<String, Object> space = new HashMap<>();
+
+                space.put("spaceID", result.getInt("SpaceID"));
+                space.put("branchID", result.getInt("BranchID"));
+                space.put("branchName", result.getString("BranchName"));
+                space.put("spaceType", result.getString("SpaceType"));
+                space.put("capacity", result.getInt("Capacity"));
+                space.put("hourlyRate", result.getBigDecimal("HourlyRate"));
+                space.put("discountPercent", result.getBigDecimal("DiscountPercent"));
+                space.put("amenities", result.getString("Amenities"));
+                space.put("spaceStatus", result.getString("SpaceStatus"));
+
+                spaces.add(space);
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Error retrieving admin study spaces: "
+                    + e.getMessage());
+        }
+
+        return spaces;
+    }
+
+    public int addStudySpace(
+            int branchID,
+            String spaceType,
+            int capacity,
+            BigDecimal hourlyRate,
+            BigDecimal discountPercent,
+            String amenities,
+            String spaceStatus) {
+
+        String sql = "INSERT INTO StudySpace " +
+                "(BranchID, SpaceType, Capacity, HourlyRate, " +
+                "DiscountPercent, Amenities, SpaceStatus) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     sql, Statement.RETURN_GENERATED_KEYS)) {
+
+            statement.setInt(1, branchID);
+            statement.setString(2, spaceType);
+            statement.setInt(3, capacity);
+            statement.setBigDecimal(4, hourlyRate);
+            statement.setBigDecimal(5, discountPercent);
+            statement.setString(6, amenities);
+            statement.setString(7, spaceStatus);
+
+            int rowsInserted = statement.executeUpdate();
+
+            if (rowsInserted > 0) {
+                try (ResultSet result = statement.getGeneratedKeys()) {
+                    if (result.next()) {
+                        return result.getInt(1);
+                    }
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Error adding study space: " + e.getMessage());
+        }
+
+        return -1;
     }
 }

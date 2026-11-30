@@ -77,6 +77,12 @@ public class RegistrationServer {
         server.createContext("/api/admin-reports",
                 RegistrationServer::handleAdminReports);
 
+        server.createContext("/api/admin-study-spaces",
+                RegistrationServer::handleAdminStudySpaces);
+
+        server.createContext("/api/admin-add-study-space",
+                RegistrationServer::handleAddStudySpace);
+
         server.createContext("/", RegistrationServer::handleStaticFiles);
 
         runReservationExpirationCheck();
@@ -1463,7 +1469,168 @@ public class RegistrationServer {
         }
     }
 
+    private static void handleAdminStudySpaces(HttpExchange exchange)
+            throws IOException {
 
+        addCorsHeaders(exchange);
+
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            StudySpaceDAO dao = new StudySpaceDAO();
+
+            List<Map<String, Object>> spaces =
+                    dao.getAllStudySpacesForAdmin();
+
+            StringBuilder json = new StringBuilder("[");
+
+            for (int i = 0; i < spaces.size(); i++) {
+
+                Map<String, Object> space = spaces.get(i);
+
+                if (i > 0) {
+                    json.append(",");
+                }
+
+                json.append("{")
+                        .append("\"spaceID\":")
+                        .append(space.get("spaceID"))
+                        .append(",\"branchID\":")
+                        .append(space.get("branchID"))
+                        .append(",\"branchName\":\"")
+                        .append(jsonEscape(String.valueOf(
+                                space.get("branchName"))))
+                        .append("\",\"spaceType\":\"")
+                        .append(jsonEscape(String.valueOf(
+                                space.get("spaceType"))))
+                        .append("\",\"capacity\":")
+                        .append(space.get("capacity"))
+                        .append(",\"hourlyRate\":")
+                        .append(space.get("hourlyRate"))
+                        .append(",\"discountPercent\":")
+                        .append(space.get("discountPercent"))
+                        .append(",\"amenities\":\"")
+                        .append(jsonEscape(String.valueOf(
+                                space.get("amenities"))))
+                        .append("\",\"spaceStatus\":\"")
+                        .append(jsonEscape(String.valueOf(
+                                space.get("spaceStatus"))))
+                        .append("\"}");
+            }
+
+            json.append("]");
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+            );
+
+            sendResponse(exchange, 200, json.toString());
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            sendResponse(exchange, 500,
+                    "Unable to retrieve admin study spaces.");
+        }
+    }
+
+
+    private static void handleAddStudySpace(HttpExchange exchange)
+            throws IOException {
+
+        addCorsHeaders(exchange);
+
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            String requestBody = new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+
+            Map<String, String> data = parseFormData(requestBody);
+
+            int branchID = Integer.parseInt(data.get("branchID"));
+            String spaceType = data.get("spaceType");
+            int capacity = Integer.parseInt(data.get("capacity"));
+
+            java.math.BigDecimal hourlyRate =
+                    new java.math.BigDecimal(data.get("hourlyRate"));
+
+            java.math.BigDecimal discountPercent =
+                    new java.math.BigDecimal(data.get("discountPercent"));
+
+            String amenities = data.get("amenities");
+            String spaceStatus = data.get("spaceStatus");
+
+            if (branchID <= 0 || capacity <= 0 ||
+                    hourlyRate.compareTo(java.math.BigDecimal.ZERO) < 0 ||
+                    discountPercent.compareTo(java.math.BigDecimal.ZERO) < 0 ||
+                    discountPercent.compareTo(new java.math.BigDecimal("100")) > 0 ||
+                    spaceType == null || spaceType.isBlank() ||
+                    spaceStatus == null || spaceStatus.isBlank()) {
+
+                sendResponse(exchange, 400,
+                        "Invalid study space information.");
+                return;
+            }
+
+            if (!spaceStatus.equals("Available") &&
+                    !spaceStatus.equals("Occupied") &&
+                    !spaceStatus.equals("Under Maintenance")) {
+
+                sendResponse(exchange, 400, "Invalid space status.");
+                return;
+            }
+
+            StudySpaceDAO dao = new StudySpaceDAO();
+
+            int spaceID = dao.addStudySpace(
+                    branchID,
+                    spaceType,
+                    capacity,
+                    hourlyRate,
+                    discountPercent,
+                    amenities,
+                    spaceStatus
+            );
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type", "application/json; charset=UTF-8"
+            );
+
+            if (spaceID > 0) {
+                sendResponse(exchange, 200,
+                        "{\"success\":true,\"spaceID\":" + spaceID +
+                                ",\"message\":\"Study space added successfully.\"}");
+            } else {
+                sendResponse(exchange, 500,
+                        "{\"success\":false,\"message\":\"Failed to add study space.\"}");
+            }
+
+        } catch (NumberFormatException e) {
+            sendResponse(exchange, 400, "Invalid numeric information.");
+        } catch (Exception e) {
+            e.printStackTrace();
+            sendResponse(exchange, 500, "Unable to add study space.");
+        }
+    }
 
 
 }
