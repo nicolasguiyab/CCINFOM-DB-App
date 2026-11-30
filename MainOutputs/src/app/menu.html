@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyHub — Main Menu</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-brand">StudyHub</div>
+    <nav class="nav-links">
+      <a href="menu.html" class="active">Main Menu</a>
+      <a href="reservation.html">Book a Space</a>
+      <a href="payment.html">Payment</a>
+    </nav>
+    <div class="nav-user">
+      <span id="customerName">Welcome, Student</span>
+      <a href="login.html" class="btn btn-outline">Logout</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Highlight Banner for Active Unpaid Reservation -->
+
+    <section class="banner" id="upcomingReservationBanner">
+      <div>
+        <div class="badge-group" id="upcomingBadges"></div>
+
+        <h2 id="upcomingTitle">Loading your reservations...</h2>
+
+        <p id="upcomingDetails">
+          Please wait while we retrieve your bookings.
+        </p>
+      </div>
+
+      <a
+              href="payment.html"
+              class="btn btn-primary"
+              id="upcomingPayButton"
+              hidden
+      >
+        Pay Online Now
+      </a>
+    </section>
+
+
+    <!-- Quick Action Cards -->
+    <section class="section">
+      <h3>What would you like to do?</h3>
+      <div class="card-grid">
+        <a href="reservation.html" class="action-card">
+          <div class="card-icon">📅</div>
+          <h4>Book a Study Space</h4>
+          <p>Choose a hub branch, study space type, and time slot.</p>
+          <span class="card-link">Go to Reservation →</span>
+        </a>
+
+        <a href="#my-reservations" class="action-card">
+          <div class="card-icon">📋</div>
+          <h4>My Reservations</h4>
+          <p>View your active bookings, check payment status, or settle unpaid slots.</p>
+          <span class="card-link">View Bookings ↓</span>
+        </a>
+
+        <a href="payment.html" class="action-card">
+          <div class="card-icon">💳</div>
+          <h4>Payment Options</h4>
+          <p>Pay online via GCash, Maya, or Card—or choose to pay in-store.</p>
+          <span class="card-link">Go to Payment →</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Active & Past Reservations Table -->
+    <section class="section" id="my-reservations">
+      <h3>My Reservations</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Ref ID</th>
+              <th>Branch</th>
+              <th>Study Space</th>
+              <th>Date &amp; Time</th>
+              <th>Total</th>
+              <th>Booking Status</th>
+              <th>Payment Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="reservationTableBody">
+          <tr>
+            <td colspan="8">Loading your reservations...</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="menu.js"></script>
+</body>
+</html>

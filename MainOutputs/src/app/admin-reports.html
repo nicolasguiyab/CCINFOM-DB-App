@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub | Reports</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<div class="admin-layout">
+
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+        <h2>StudyHub</h2>
+        <p class="sidebar-label">ADMIN PANEL</p>
+
+        <nav>
+            <a href="admin-dashboard.html">Dashboard</a>
+            <a href="admin-reservations.html">Reservations</a>
+            <a href="admin-customers.html">Customers</a>
+            <a href="admin-spaces.html">Study Spaces</a>
+            <a href="admin-reports.html" class="active">Reports</a>
+        </nav>
+
+        <button id="logoutButton">Log Out</button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+
+        <header class="admin-header">
+            <div>
+                <h1>Reports</h1>
+                <p>Monitor StudyHub's performance and operations.</p>
+            </div>
+
+            <div class="admin-profile">
+                Administrator
+            </div>
+        </header>
+
+        <!-- Report Filters -->
+        <section class="dashboard-section report-filters">
+            <h2>Report Filters</h2>
+
+            <div class="filter-controls">
+
+                <div class="form-group">
+                    <label for="reportType">Report Type</label>
+                    <select id="reportType">
+                        <option value="reservation">Reservation Report</option>
+                        <option value="revenue">Revenue Report</option>
+                        <option value="customer">Customer Report</option>
+                        <option value="space">Study Space Report</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="startDate">Start Date</label>
+                    <input type="date" id="startDate">
+                </div>
+
+                <div class="form-group">
+                    <label for="endDate">End Date</label>
+                    <input type="date" id="endDate">
+                </div>
+
+                <button id="generateReportButton">
+                    Generate Report
+                </button>
+
+            </div>
+        </section>
+
+
+        <!-- Summary Cards -->
+        <section class="dashboard-cards report-cards">
+
+            <div class="dashboard-card">
+                <h3 id="totalRecordsLabel">Total Records</h3>
+                <p id="totalRecords">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3 id="completedRecordsLabel">Completed</h3>
+                <p id="completedRecords">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3 id="pendingRecordsLabel">Pending</h3>
+                <p id="pendingRecords">0</p>
+            </div>
+
+            <div class="dashboard-card">
+                <h3 id="totalAmountLabel">Total Amount</h3>
+                <p id="totalAmount">₱0.00</p>
+            </div>
+
+        </section>
+
+
+        <!-- Report Results -->
+        <section class="dashboard-section">
+
+            <div class="report-table-header">
+                <h2 id="reportTitle">Reservation Report</h2>
+
+                <div class="export-buttons">
+                    <button id="exportExcelButton">Export Excel</button>
+                    <button id="exportPDFButton">Export PDF</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+
+                <table>
+                    <thead id="reportTableHead">
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Customer ID</th>
+                        <th>Booking Date</th>
+                        <th>Status</th>
+                        <th>Payment Status</th>
+                        <th>Total Price</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="reportTableBody">
+                    <tr>
+                        <td colspan="6">
+                            Select your filters and generate a report.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- SheetJS: Excel workbook generation -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<!-- Admin Reports -->
+<script src="admin-reports.js"></script>
+
+</body>
+</html>
