@@ -1173,23 +1173,39 @@ public class RegistrationServer {
 
             Map<String, String> params = parseFormData(query);
 
+
             String start = params.get("startDate");
             String end = params.get("endDate");
             String reportType = params.get("reportType");
 
-            if (start == null || end == null || reportType == null) {
-                sendResponse(exchange, 400, "Missing report parameters.");
+            if (reportType == null || reportType.isBlank()) {
+                sendResponse(exchange, 400, "Missing report type.");
                 return;
             }
 
-            java.sql.Date startDate = java.sql.Date.valueOf(start);
-            java.sql.Date endDate = java.sql.Date.valueOf(end);
+            java.sql.Date startDate = null;
+            java.sql.Date endDate = null;
 
-            if (endDate.before(startDate)) {
-                sendResponse(exchange, 400,
-                        "End date cannot be earlier than start date.");
-                return;
+            // Study Space Report does not require dates
+            if (!"space".equalsIgnoreCase(reportType)) {
+
+                if (start == null || end == null ||
+                        start.isBlank() || end.isBlank()) {
+                    sendResponse(exchange, 400,
+                            "Missing start or end date.");
+                    return;
+                }
+
+                startDate = java.sql.Date.valueOf(start);
+                endDate = java.sql.Date.valueOf(end);
+
+                if (endDate.before(startDate)) {
+                    sendResponse(exchange, 400,
+                            "End date cannot be earlier than start date.");
+                    return;
+                }
             }
+
 
             ReportDAO reportDAO = new ReportDAO();
             StringBuilder json = new StringBuilder("{");
@@ -1301,6 +1317,125 @@ public class RegistrationServer {
                                 .append(",\"description\":\"")
                                 .append(jsonEscape(String.valueOf(
                                         transaction.get("description"))))
+                                .append("\"}");
+                    }
+                }
+
+                json.append("]}");
+
+            } else if ("customer".equalsIgnoreCase(reportType)) {
+
+                Map<String, Object> report =
+                        reportDAO.getCustomerActivityReport(startDate, endDate);
+
+                json.append("\"reportType\":\"customer\",")
+                        .append("\"totalCustomers\":")
+                        .append(report.getOrDefault("totalCustomers", 0))
+                        .append(",\"studentCustomers\":")
+                        .append(report.getOrDefault("studentCustomers", 0))
+                        .append(",\"regularCustomers\":")
+                        .append(report.getOrDefault("regularCustomers", 0))
+                        .append(",\"totalReservations\":")
+                        .append(report.getOrDefault("totalReservations", 0))
+                        .append(",\"customers\":[");
+
+                List<Map<String, Object>> customers =
+                        (List<Map<String, Object>>) report.get("customers");
+
+                if (customers != null) {
+                    for (int i = 0; i < customers.size(); i++) {
+
+                        Map<String, Object> customer = customers.get(i);
+
+                        if (i > 0) {
+                            json.append(",");
+                        }
+
+                        json.append("{")
+                                .append("\"customerID\":")
+                                .append(customer.get("customerID"))
+                                .append(",\"studentID\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("studentID"))))
+                                .append("\",\"firstName\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("firstName"))))
+                                .append("\",\"lastName\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("lastName"))))
+                                .append("\",\"email\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("email"))))
+                                .append("\",\"mobileNumber\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("mobileNumber"))))
+                                .append("\",\"university\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("university"))))
+                                .append("\",\"customerType\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("customerType"))))
+                                .append("\",\"reservationCount\":")
+                                .append(customer.get("reservationCount"))
+                                .append(",\"lastBookingDate\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        customer.get("lastBookingDate"))))
+                                .append("\"}");
+                    }
+                }
+
+                json.append("]}");
+
+            } else if ("space".equalsIgnoreCase(reportType)) {
+
+                Map<String, Object> report =
+                        reportDAO.getStudySpaceReport();
+
+                json.append("\"reportType\":\"space\",")
+                        .append("\"totalSpaces\":")
+                        .append(report.getOrDefault("totalSpaces", 0))
+                        .append(",\"availableSpaces\":")
+                        .append(report.getOrDefault("availableSpaces", 0))
+                        .append(",\"occupiedSpaces\":")
+                        .append(report.getOrDefault("occupiedSpaces", 0))
+                        .append(",\"maintenanceSpaces\":")
+                        .append(report.getOrDefault("maintenanceSpaces", 0))
+                        .append(",\"spaces\":[");
+
+                List<Map<String, Object>> spaces =
+                        (List<Map<String, Object>>) report.get("spaces");
+
+                if (spaces != null) {
+                    for (int i = 0; i < spaces.size(); i++) {
+
+                        Map<String, Object> space = spaces.get(i);
+
+                        if (i > 0) {
+                            json.append(",");
+                        }
+
+                        json.append("{")
+                                .append("\"spaceID\":")
+                                .append(space.get("spaceID"))
+                                .append(",\"branchID\":")
+                                .append(space.get("branchID"))
+                                .append(",\"spaceType\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        space.get("spaceType"))))
+                                .append("\",\"capacity\":")
+                                .append(space.get("capacity"))
+                                .append(",\"hourlyRate\":")
+                                .append(space.get("hourlyRate") == null
+                                        ? "0" : space.get("hourlyRate"))
+                                .append(",\"discountPercent\":")
+                                .append(space.get("discountPercent") == null
+                                        ? "0" : space.get("discountPercent"))
+                                .append(",\"amenities\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        space.get("amenities"))))
+                                .append("\",\"spaceStatus\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        space.get("spaceStatus"))))
                                 .append("\"}");
                     }
                 }

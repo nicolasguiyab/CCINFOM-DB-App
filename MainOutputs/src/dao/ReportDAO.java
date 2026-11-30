@@ -287,4 +287,191 @@ public class ReportDAO {
         return report;
     }
 
+
+    public Map<String, Object> getCustomerActivityReport(
+            Date startDate, Date endDate) {
+
+        Map<String, Object> report = new HashMap<>();
+        List<Map<String, Object>> customers = new ArrayList<>();
+
+        String summarySQL =
+                "SELECT " +
+                        "COUNT(DISTINCT c.CustomerID) AS TotalCustomers, " +
+                        "COUNT(DISTINCT CASE WHEN c.CustomerType = 'Student' " +
+                        "THEN c.CustomerID END) AS StudentCustomers, " +
+                        "COUNT(DISTINCT CASE WHEN c.CustomerType = 'Regular' " +
+                        "THEN c.CustomerID END) AS RegularCustomers, " +
+                        "COUNT(r.BookingID) AS TotalReservations " +
+                        "FROM Customer c " +
+                        "INNER JOIN Reservation r " +
+                        "ON c.CustomerID = r.CustomerID " +
+                        "WHERE r.BookingDate BETWEEN ? AND ?";
+
+        String detailSQL =
+                "SELECT c.CustomerID, c.StudentID, c.FirstName, " +
+                        "c.LastName, c.Email, c.MobileNumber, " +
+                        "c.University, c.CustomerType, " +
+                        "COUNT(r.BookingID) AS ReservationCount, " +
+                        "MAX(r.BookingDate) AS LastBookingDate " +
+                        "FROM Customer c " +
+                        "INNER JOIN Reservation r " +
+                        "ON c.CustomerID = r.CustomerID " +
+                        "WHERE r.BookingDate BETWEEN ? AND ? " +
+                        "GROUP BY c.CustomerID, c.StudentID, c.FirstName, " +
+                        "c.LastName, c.Email, c.MobileNumber, " +
+                        "c.University, c.CustomerType " +
+                        "ORDER BY ReservationCount DESC, c.CustomerID ASC";
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            // Retrieve customer activity summary
+            try (PreparedStatement statement =
+                         connection.prepareStatement(summarySQL)) {
+
+                statement.setDate(1, startDate);
+                statement.setDate(2, endDate);
+
+                try (ResultSet result = statement.executeQuery()) {
+
+                    if (result.next()) {
+                        report.put("totalCustomers",
+                                result.getInt("TotalCustomers"));
+
+                        report.put("studentCustomers",
+                                result.getInt("StudentCustomers"));
+
+                        report.put("regularCustomers",
+                                result.getInt("RegularCustomers"));
+
+                        report.put("totalReservations",
+                                result.getInt("TotalReservations"));
+                    }
+                }
+            }
+
+            // Retrieve individual customer activity
+            try (PreparedStatement statement =
+                         connection.prepareStatement(detailSQL)) {
+
+                statement.setDate(1, startDate);
+                statement.setDate(2, endDate);
+
+                try (ResultSet result = statement.executeQuery()) {
+
+                    while (result.next()) {
+
+                        Map<String, Object> customer = new HashMap<>();
+
+                        customer.put("customerID",
+                                result.getInt("CustomerID"));
+
+                        customer.put("studentID",
+                                result.getString("StudentID"));
+
+                        customer.put("firstName",
+                                result.getString("FirstName"));
+
+                        customer.put("lastName",
+                                result.getString("LastName"));
+
+                        customer.put("email",
+                                result.getString("Email"));
+
+                        customer.put("mobileNumber",
+                                result.getString("MobileNumber"));
+
+                        customer.put("university",
+                                result.getString("University"));
+
+                        customer.put("customerType",
+                                result.getString("CustomerType"));
+
+                        customer.put("reservationCount",
+                                result.getInt("ReservationCount"));
+
+                        customer.put("lastBookingDate",
+                                result.getDate("LastBookingDate").toString());
+
+                        customers.add(customer);
+                    }
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        report.put("customers", customers);
+
+        return report;
+    }
+
+
+    public Map<String, Object> getStudySpaceReport() {
+
+        Map<String, Object> report = new HashMap<>();
+        List<Map<String, Object>> spaces = new ArrayList<>();
+
+        String summarySQL =
+                "SELECT " +
+                        "COUNT(*) AS TotalSpaces, " +
+                        "SUM(CASE WHEN SpaceStatus = 'Available' THEN 1 ELSE 0 END) AS AvailableSpaces, " +
+                        "SUM(CASE WHEN SpaceStatus = 'Occupied' THEN 1 ELSE 0 END) AS OccupiedSpaces, " +
+                        "SUM(CASE WHEN SpaceStatus = 'Under Maintenance' THEN 1 ELSE 0 END) AS MaintenanceSpaces " +
+                        "FROM StudySpace";
+
+        String detailSQL =
+                "SELECT SpaceID, BranchID, SpaceType, Capacity, " +
+                        "HourlyRate, DiscountPercent, Amenities, SpaceStatus " +
+                        "FROM StudySpace " +
+                        "ORDER BY BranchID, SpaceID";
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            // Retrieve study space summary
+            try (PreparedStatement statement =
+                         connection.prepareStatement(summarySQL);
+                 ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+                    report.put("totalSpaces", result.getInt("TotalSpaces"));
+                    report.put("availableSpaces", result.getInt("AvailableSpaces"));
+                    report.put("occupiedSpaces", result.getInt("OccupiedSpaces"));
+                    report.put("maintenanceSpaces",
+                            result.getInt("MaintenanceSpaces"));
+                }
+            }
+
+            // Retrieve individual study spaces
+            try (PreparedStatement statement =
+                         connection.prepareStatement(detailSQL);
+                 ResultSet result = statement.executeQuery()) {
+
+                while (result.next()) {
+
+                    Map<String, Object> space = new HashMap<>();
+
+                    space.put("spaceID", result.getInt("SpaceID"));
+                    space.put("branchID", result.getInt("BranchID"));
+                    space.put("spaceType", result.getString("SpaceType"));
+                    space.put("capacity", result.getInt("Capacity"));
+                    space.put("hourlyRate", result.getBigDecimal("HourlyRate"));
+                    space.put("discountPercent",
+                            result.getBigDecimal("DiscountPercent"));
+                    space.put("amenities", result.getString("Amenities"));
+                    space.put("spaceStatus", result.getString("SpaceStatus"));
+
+                    spaces.add(space);
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        report.put("spaces", spaces);
+
+        return report;
+    }
+
 }

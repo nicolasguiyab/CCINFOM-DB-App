@@ -9,6 +9,27 @@ document.addEventListener("DOMContentLoaded", () => {
     generateButton.addEventListener("click", generateReport);
     exportExcelButton.addEventListener("click", exportReportToCSV);
     exportPDFButton.addEventListener("click", exportReportToPDF);
+
+    const reportType = document.getElementById("reportType");
+    const startDate = document.getElementById("startDate");
+    const endDate = document.getElementById("endDate");
+
+    function updateDateFields() {
+        const isSpaceReport = reportType.value === "space";
+
+        startDate.disabled = isSpaceReport;
+        endDate.disabled = isSpaceReport;
+
+        if (isSpaceReport) {
+            startDate.value = "";
+            endDate.value = "";
+        }
+    }
+
+    reportType.addEventListener("change", updateDateFields);
+
+// Run once when the page loads
+    updateDateFields();
 });
 
 async function generateReport() {
@@ -16,8 +37,13 @@ async function generateReport() {
     const startDate = document.getElementById("startDate").value;
     const endDate = document.getElementById("endDate").value;
 
-    if (!startDate || !endDate) {
+    if (reportType !== "space" && (!startDate || !endDate)) {
         alert("Please select both a start date and an end date.");
+        return;
+    }
+
+    if (reportType !== "space" && endDate < startDate) {
+        alert("End date cannot be earlier than the start date.");
         return;
     }
 
@@ -26,7 +52,7 @@ async function generateReport() {
         return;
     }
 
-    if (reportType !== "reservation" && reportType !== "revenue") {
+    if (!["reservation", "revenue", "customer", "space"].includes(reportType)) {
         alert("Please select a valid report type.");
         return;
     }
@@ -48,8 +74,12 @@ async function generateReport() {
 
         if (reportType === "reservation") {
             displayReservationReport(report);
-        } else {
+        } else if (reportType === "revenue") {
             displayRevenueReport(report);
+        } else if (reportType === "customer") {
+            displayCustomerReport(report);
+        } else if (reportType === "space") {
+            displayStudySpaceReport(report);
         }
 
     } catch (error) {
@@ -383,4 +413,180 @@ function exportReportToPDF() {
     };
 }
 
+// CUSTOMER ACTIVITY REPORT
+function displayCustomerReport(report) {
+
+    // Update summary labels
+    document.getElementById("totalRecordsLabel").textContent =
+        "Total Customers";
+
+    document.getElementById("completedRecordsLabel").textContent =
+        "Student Customers";
+
+    document.getElementById("pendingRecordsLabel").textContent =
+        "Regular Customers";
+
+    document.getElementById("totalAmountLabel").textContent =
+        "Total Reservations";
+
+    // Update summary values
+    document.getElementById("totalRecords").textContent =
+        report.totalCustomers ?? 0;
+
+    document.getElementById("completedRecords").textContent =
+        report.studentCustomers ?? 0;
+
+    document.getElementById("pendingRecords").textContent =
+        report.regularCustomers ?? 0;
+
+    document.getElementById("totalAmount").textContent =
+        report.totalReservations ?? 0;
+
+    document.getElementById("reportTitle").textContent =
+        "Customer Activity Report";
+
+    // Update table headers
+    const tableBody = document.getElementById("reportTableBody");
+    const tableHeader = document.querySelector("#reportTableHead tr");
+
+    tableHeader.innerHTML = `
+        <th>Customer ID</th>
+        <th>Student ID</th>
+        <th>Customer Name</th>
+        <th>Email</th>
+        <th>Mobile Number</th>
+        <th>University</th>
+        <th>Customer Type</th>
+        <th>Reservations</th>
+        <th>Last Booking Date</th>
+    `;
+
+    tableBody.innerHTML = "";
+
+    const customers = report.customers ?? [];
+
+    if (customers.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="9">
+                    No customer activity found for this date range.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    customers.forEach(customer => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            customer.customerID,
+            customer.studentID,
+            `${customer.firstName} ${customer.lastName}`,
+            customer.email,
+            customer.mobileNumber,
+            customer.university,
+            customer.customerType,
+            customer.reservationCount,
+            customer.lastBookingDate
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value ?? "";
+            row.appendChild(cell);
+        });
+
+        tableBody.appendChild(row);
+    });
+}
+
+
+// STUDY SPACE REPORT
+function displayStudySpaceReport(report) {
+
+    // Update summary labels
+    document.getElementById("totalRecordsLabel").textContent =
+        "Total Spaces";
+
+    document.getElementById("completedRecordsLabel").textContent =
+        "Available Spaces";
+
+    document.getElementById("pendingRecordsLabel").textContent =
+        "Occupied Spaces";
+
+    document.getElementById("totalAmountLabel").textContent =
+        "Under Maintenance";
+
+    // Update summary values
+    document.getElementById("totalRecords").textContent =
+        report.totalSpaces ?? 0;
+
+    document.getElementById("completedRecords").textContent =
+        report.availableSpaces ?? 0;
+
+    document.getElementById("pendingRecords").textContent =
+        report.occupiedSpaces ?? 0;
+
+    document.getElementById("totalAmount").textContent =
+        report.maintenanceSpaces ?? 0;
+
+    document.getElementById("reportTitle").textContent =
+        "Study Space Report";
+
+    // Update table headers
+    const tableBody = document.getElementById("reportTableBody");
+    const tableHeader = document.querySelector("#reportTableHead tr");
+
+    tableHeader.innerHTML = `
+        <th>Space ID</th>
+        <th>Branch ID</th>
+        <th>Space Type</th>
+        <th>Capacity</th>
+        <th>Hourly Rate</th>
+        <th>Discount (%)</th>
+        <th>Amenities</th>
+        <th>Status</th>
+    `;
+
+    tableBody.innerHTML = "";
+
+    const spaces = report.spaces ?? [];
+
+    if (spaces.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="8">
+                    No study spaces found.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    spaces.forEach(space => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            space.spaceID,
+            space.branchID,
+            space.spaceType,
+            space.capacity,
+            formatCurrency(space.hourlyRate),
+            Number(space.discountPercent ?? 0).toFixed(2) + "%",
+            space.amenities,
+            space.spaceStatus
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value ?? "";
+            row.appendChild(cell);
+        });
+
+        tableBody.appendChild(row);
+    });
+}
 
