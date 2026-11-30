@@ -253,15 +253,15 @@ public class ReservationDAO {
         return false;
     }
 
-    public boolean addReservation(Reservation reservation) {
+    private boolean addReservation(Connection connection,
+                                   Reservation reservation) throws SQLException {
 
         String sql = "INSERT INTO Reservation " +
-                "(CustomerID, SpaceID, BookingDate, StartTime, Endtime, " +
+                "(CustomerID, SpaceID, BookingDate, StartTime, EndTime, " +
                 "BookingStatus, HourlyRateAtBooking, TotalPrice) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, reservation.getCustomerID());
             statement.setInt(2, reservation.getSpaceID());
@@ -273,10 +273,6 @@ public class ReservationDAO {
             statement.setBigDecimal(8, reservation.getTotalPrice());
 
             return statement.executeUpdate() == 1;
-
-        } catch (SQLException e) {
-            System.out.println("Error in updating reservation: " + e.getMessage());
-            return false;
         }
     }
 
@@ -329,11 +325,7 @@ public class ReservationDAO {
             return false;
         }
 
-        // Step 4: Check availability.
-        if (!isSpaceAvailable(spaceID, bookingDate, startTime, endTime)) {
-            System.out.println("Study space is unavailable at that time.");
-            return false;
-        }
+        //removed step 4: check availability
 
         // Step 5: Retrieve the discounted hourly rate.
         BigDecimal hourlyRate = studySpaceDAO.getHourlyRate(spaceID);
@@ -369,8 +361,8 @@ public class ReservationDAO {
                 totalPrice
         );
 
-        // Step 9: Insert the reservation.
-        boolean added = addReservation(reservation);
+        // Step 9: Insert the reservation safely.
+        boolean added = addReservationSafely(reservation);
 
         if (added) {
             System.out.println("Reservation created successfully!");
@@ -382,7 +374,11 @@ public class ReservationDAO {
         return added;
     }
 
-    public boolean isSpaceAvailable(int spaceID, Date bookingDate, Time startTime, Time endTime) {
+    private boolean isSpaceAvailable(Connection connection,
+                                     int spaceID,
+                                     Date bookingDate,
+                                     Time startTime,
+                                     Time endTime) throws SQLException {
 
         String sql = "SELECT COUNT(*) FROM Reservation " +
                 "WHERE SpaceID = ? " +
@@ -391,8 +387,7 @@ public class ReservationDAO {
                 "AND StartTime < ? " +
                 "AND EndTime > ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, spaceID);
             statement.setDate(2, bookingDate);
@@ -404,9 +399,6 @@ public class ReservationDAO {
                     return result.getInt(1) == 0;
                 }
             }
-
-        } catch (SQLException e) {
-            System.out.println("Error checking availability: " + e.getMessage());
         }
 
         return false;
@@ -915,6 +907,63 @@ public class ReservationDAO {
             );
 
             return -1;
+        }
+    }
+
+    private boolean addReservationSafely(Reservation reservation) {
+
+        String lockSQL = "SELECT SpaceID FROM StudySpace " +
+                "WHERE SpaceID = ? FOR UPDATE";
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            connection.setAutoCommit(false);
+
+            try {
+                // Step 1: Lock the study space.
+                try (PreparedStatement statement =
+                             connection.prepareStatement(lockSQL)) {
+
+                    statement.setInt(1, reservation.getSpaceID());
+
+                    try (ResultSet result = statement.executeQuery()) {
+                        if (!result.next()) {
+                            connection.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                // Step 2: Check availability while holding the lock.
+                if (!isSpaceAvailable(
+                        connection,
+                        reservation.getSpaceID(),
+                        reservation.getBookingDate(),
+                        reservation.getStartTime(),
+                        reservation.getEndTime())) {
+
+                    connection.rollback();
+                    return false;
+                }
+
+                // Step 3: Insert the reservation.
+                if (!addReservation(connection, reservation)) {
+                    connection.rollback();
+                    return false;
+                }
+
+                // Step 4: Commit the transaction.
+                connection.commit();
+                return true;
+
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Error creating reservation: " + e.getMessage());
+            return false;
         }
     }
 
