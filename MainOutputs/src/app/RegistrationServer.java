@@ -8,6 +8,7 @@ import dao.StudySpaceDAO;
 import dao.HubBranchDAO;
 import dao.ReservationDAO;
 import dao.AdminDAO;
+import dao.ReportDAO;
 import model.Customer;
 import model.HubBranch;
 import model.StudySpace;
@@ -72,6 +73,9 @@ public class RegistrationServer {
 
         server.createContext("/api/admin-dashboard",
                 RegistrationServer::handleAdminDashboard);
+
+        server.createContext("/api/admin-reports",
+                RegistrationServer::handleAdminReports);
 
         server.createContext("/", RegistrationServer::handleStaticFiles);
 
@@ -1139,6 +1143,188 @@ public class RegistrationServer {
 
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(fileContent);
+        }
+    }
+
+
+
+    private static void handleAdminReports(HttpExchange exchange)
+            throws IOException {
+
+        addCorsHeaders(exchange);
+
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            String query = exchange.getRequestURI().getRawQuery();
+
+            if (query == null) {
+                sendResponse(exchange, 400, "Missing report parameters.");
+                return;
+            }
+
+            Map<String, String> params = parseFormData(query);
+
+            String start = params.get("startDate");
+            String end = params.get("endDate");
+            String reportType = params.get("reportType");
+
+            if (start == null || end == null || reportType == null) {
+                sendResponse(exchange, 400, "Missing report parameters.");
+                return;
+            }
+
+            java.sql.Date startDate = java.sql.Date.valueOf(start);
+            java.sql.Date endDate = java.sql.Date.valueOf(end);
+
+            if (endDate.before(startDate)) {
+                sendResponse(exchange, 400,
+                        "End date cannot be earlier than start date.");
+                return;
+            }
+
+            ReportDAO reportDAO = new ReportDAO();
+            StringBuilder json = new StringBuilder("{");
+
+            // RESERVATION REPORT
+            if ("reservation".equalsIgnoreCase(reportType)) {
+
+                Map<String, Object> report =
+                        reportDAO.getReservationReport(startDate, endDate);
+
+                json.append("\"reportType\":\"reservation\",")
+                        .append("\"totalRecords\":")
+                        .append(report.getOrDefault("totalRecords", 0))
+                        .append(",\"completed\":")
+                        .append(report.getOrDefault("completed", 0))
+                        .append(",\"pending\":")
+                        .append(report.getOrDefault("pending", 0))
+                        .append(",\"totalAmount\":")
+                        .append(report.getOrDefault("totalAmount", 0))
+                        .append(",\"reservations\":[");
+
+                List<Map<String, Object>> reservations =
+                        (List<Map<String, Object>>) report.get("reservations");
+
+                if (reservations != null) {
+                    for (int i = 0; i < reservations.size(); i++) {
+
+                        Map<String, Object> reservation = reservations.get(i);
+
+                        if (i > 0) {
+                            json.append(",");
+                        }
+
+                        json.append("{")
+                                .append("\"bookingID\":")
+                                .append(reservation.get("bookingID"))
+                                .append(",\"customerID\":")
+                                .append(reservation.get("customerID"))
+                                .append(",\"bookingDate\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        reservation.get("bookingDate"))))
+                                .append("\",\"status\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        reservation.get("status"))))
+                                .append("\",\"paymentStatus\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        reservation.get("paymentStatus"))))
+                                .append("\",\"totalPrice\":")
+                                .append(reservation.get("totalPrice") == null
+                                        ? "0" : reservation.get("totalPrice"))
+                                .append("}");
+                    }
+                }
+
+                json.append("]}");
+
+                // REVENUE REPORT
+            } else if ("revenue".equalsIgnoreCase(reportType)) {
+
+                Map<String, Object> report =
+                        reportDAO.getRevenueReport(startDate, endDate);
+
+                json.append("\"reportType\":\"revenue\",")
+                        .append("\"totalRecords\":")
+                        .append(report.getOrDefault("totalRecords", 0))
+                        .append(",\"totalIncome\":")
+                        .append(report.getOrDefault("totalIncome", 0))
+                        .append(",\"totalExpenses\":")
+                        .append(report.getOrDefault("totalExpenses", 0))
+                        .append(",\"netIncome\":")
+                        .append(report.getOrDefault("netIncome", 0))
+                        .append(",\"transactions\":[");
+
+                List<Map<String, Object>> transactions =
+                        (List<Map<String, Object>>) report.get("transactions");
+
+                if (transactions != null) {
+                    for (int i = 0; i < transactions.size(); i++) {
+
+                        Map<String, Object> transaction = transactions.get(i);
+
+                        if (i > 0) {
+                            json.append(",");
+                        }
+
+                        json.append("{")
+                                .append("\"expenseID\":")
+                                .append(transaction.get("expenseID"))
+                                .append(",\"customerID\":")
+                                .append(transaction.get("customerID") == null
+                                        ? "null" : transaction.get("customerID"))
+                                .append(",\"branchID\":")
+                                .append(transaction.get("branchID"))
+                                .append(",\"bookingID\":")
+                                .append(transaction.get("bookingID") == null
+                                        ? "null" : transaction.get("bookingID"))
+                                .append(",\"transactionType\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        transaction.get("transactionType"))))
+                                .append("\",\"expenseType\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        transaction.get("expenseType"))))
+                                .append("\",\"expenseDate\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        transaction.get("expenseDate"))))
+                                .append("\",\"amount\":")
+                                .append(transaction.get("amount") == null
+                                        ? "0" : transaction.get("amount"))
+                                .append(",\"description\":\"")
+                                .append(jsonEscape(String.valueOf(
+                                        transaction.get("description"))))
+                                .append("\"}");
+                    }
+                }
+
+                json.append("]}");
+
+            } else {
+                sendResponse(exchange, 400, "Unsupported report type.");
+                return;
+            }
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type", "application/json; charset=UTF-8"
+            );
+
+            sendResponse(exchange, 200, json.toString());
+
+        } catch (IllegalArgumentException e) {
+            sendResponse(exchange, 400,
+                    "Invalid date format. Use YYYY-MM-DD.");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            sendResponse(exchange, 500, "Unable to generate report.");
         }
     }
 
