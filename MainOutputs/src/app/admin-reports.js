@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const exportPDFButton = document.getElementById("exportPDFButton");
 
     generateButton.addEventListener("click", generateReport);
-    exportExcelButton.addEventListener("click", exportReportToCSV);
+    exportExcelButton.addEventListener("click", exportReportToExcel);
     exportPDFButton.addEventListener("click", exportReportToPDF);
 
     const reportType = document.getElementById("reportType");
@@ -247,45 +247,46 @@ document.addEventListener("DOMContentLoaded", () => {
     exportExcelButton.addEventListener("click", exportReportToCSV);
 });
 
-function exportReportToCSV() {
-    const table = document.querySelector(".table-container table");
+function exportReportToExcel() {
+    const tableBody = document.getElementById("reportTableBody");
+    const table = tableBody ? tableBody.closest("table") : null;
 
-    if (!table || !table.querySelector("tbody tr")) {
-        alert("Generate a report before exporting.");
+    if (!table) {
+        alert("No report table found.");
         return;
     }
 
-    const rows = Array.from(table.querySelectorAll("tr"));
+    if (!tableBody || tableBody.rows.length === 0 ||
+        tableBody.rows[0].cells.length === 1) {
+        alert("Please generate a report before exporting.");
+        return;
+    }
 
-    const csvContent = rows.map(row => {
-        const cells = Array.from(row.querySelectorAll("th, td"));
+    if (typeof XLSX === "undefined") {
+        alert("Excel library failed to load. Please check your internet connection.");
+        return;
+    }
 
-        return cells.map(cell => {
-            const value = cell.textContent.trim().replace(/"/g, '""');
-            return `"${value}"`;
-        }).join(",");
-    }).join("\n");
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.table_to_sheet(table);
 
-    const blob = new Blob(["\uFEFF" + csvContent], {
-        type: "text/csv;charset=utf-8;"
-    });
+    // Set column widths
+    const columnCount = worksheet["!ref"]
+        ? XLSX.utils.decode_range(worksheet["!ref"]).e.c + 1
+        : 1;
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    worksheet["!cols"] = Array.from(
+        { length: columnCount },
+        () => ({ wch: 20 })
+    );
 
-    const reportTitle =
-        document.getElementById("reportTitle").textContent
-            .toLowerCase()
-            .replace(/\s+/g, "-");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
 
-    link.href = url;
-    link.download = `${reportTitle}.csv`;
+    const reportTitle = document.getElementById("reportTitle")
+        .textContent.trim()
+        .replace(/[^a-z0-9]/gi, "_");
 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
+    XLSX.writeFile(workbook, `${reportTitle}.xlsx`);
 }
 
 
