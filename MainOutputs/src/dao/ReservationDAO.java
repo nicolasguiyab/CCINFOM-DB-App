@@ -253,15 +253,16 @@ public class ReservationDAO {
         return false;
     }
 
-    private boolean addReservation(Connection connection,
-                                   Reservation reservation) throws SQLException {
+    private int addReservation(Connection connection,
+                               Reservation reservation) throws SQLException {
 
         String sql = "INSERT INTO Reservation " +
                 "(CustomerID, SpaceID, BookingDate, StartTime, EndTime, " +
                 "BookingStatus, HourlyRateAtBooking, TotalPrice) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(
+                sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
 
             statement.setInt(1, reservation.getCustomerID());
             statement.setInt(2, reservation.getSpaceID());
@@ -272,29 +273,51 @@ public class ReservationDAO {
             statement.setBigDecimal(7, reservation.getHourlyRateAtBooking());
             statement.setBigDecimal(8, reservation.getTotalPrice());
 
-            return statement.executeUpdate() == 1;
+            int rowsInserted = statement.executeUpdate();
+
+            if (rowsInserted == 1) {
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        return keys.getInt(1);
+                    }
+                }
+            }
         }
+
+        return -1;
     }
 
-    public boolean createReservation(int customerID, int spaceID, Date bookingDate,
+    public int createReservation(int customerID, int spaceID, Date bookingDate,
                                      Time startTime, Time endTime) {
 
         // Validate the booking date.
         if (bookingDate.toLocalDate().isBefore(java.time.LocalDate.now())) {
             System.out.println("Booking date cannot be in the past.");
-            return false;
+            return -1;
         }
 
-        // Validate the reservation time.
-        if (endTime.toLocalTime().compareTo(startTime.toLocalTime()) <= 0) {
-            System.out.println("End time must be later than start time.");
-            return false;
+        // Prevent booking a time that has already passed today.
+        if (bookingDate.toLocalDate().isEqual(java.time.LocalDate.now())
+                && !startTime.toLocalTime().isAfter(java.time.LocalTime.now())) {
+
+            System.out.println("Reservation time has already passed.");
+            return -1;
         }
 
         // Step 1: Validate the reservation time.
         if (endTime.toLocalTime().compareTo(startTime.toLocalTime()) <= 0) {
             System.out.println("End time must be later than start time.");
-            return false;
+            return -1;
+        }
+
+        // Ensure reservation times follow 30-minute intervals.
+        if (startTime.toLocalTime().getMinute() % 30 != 0
+                || endTime.toLocalTime().getMinute() % 30 != 0
+                || startTime.toLocalTime().getSecond() != 0
+                || endTime.toLocalTime().getSecond() != 0) {
+
+            System.out.println("Reservation times must follow 30-minute intervals.");
+            return -1;
         }
 
         // Step 2: Check whether the customer exists.
@@ -302,7 +325,7 @@ public class ReservationDAO {
 
         if (!customerDAO.customerExists(customerID)) {
             System.out.println("Customer ID does not exist.");
-            return false;
+            return -1;
         }
 
         // Step 3: Check whether the study space exists.
@@ -310,19 +333,19 @@ public class ReservationDAO {
 
         if (!studySpaceDAO.studySpaceExists(spaceID)) {
             System.out.println("Study Space ID does not exist.");
-            return false;
+            return -1;
         }
 
         HubBranchDAO hubBranchDAO = new HubBranchDAO();
 
         if (!hubBranchDAO.isWithinOperatingHours(spaceID, startTime, endTime)) {
             System.out.println("Reservation time is outside branch operating hours.");
-            return false;
+            return -1;
         }
 
         if (!studySpaceDAO.isSpaceBookable(spaceID)) {
             System.out.println("This study space is currently unavailable.");
-            return false;
+            return -1;
         }
 
         //removed step 4: check availability
@@ -332,7 +355,7 @@ public class ReservationDAO {
 
         if (hourlyRate == null) {
             System.out.println("Unable to retrieve the hourly rate.");
-            return false;
+            return -1;
         }
 
         // Step 6: Calculate the reservation duration.
@@ -361,17 +384,17 @@ public class ReservationDAO {
                 totalPrice
         );
 
-        // Step 9: Insert the reservation safely.
-        boolean added = addReservationSafely(reservation);
+        int bookingID = addReservationSafely(reservation);
 
-        if (added) {
+        if (bookingID > 0) {
             System.out.println("Reservation created successfully!");
+            System.out.println("Booking ID: " + bookingID);
             System.out.println("Hourly rate after discount: ₱" + hourlyRate);
             System.out.println("Duration: " + durationHours + " hours");
             System.out.println("Total price: ₱" + totalPrice);
         }
 
-        return added;
+        return bookingID;
     }
 
     private boolean isSpaceAvailable(Connection connection,
@@ -910,7 +933,7 @@ public class ReservationDAO {
         }
     }
 
-    private boolean addReservationSafely(Reservation reservation) {
+    private int addReservationSafely(Reservation reservation) {
 
         String lockSQL = "SELECT SpaceID FROM StudySpace " +
                 "WHERE SpaceID = ? FOR UPDATE";
@@ -929,12 +952,12 @@ public class ReservationDAO {
                     try (ResultSet result = statement.executeQuery()) {
                         if (!result.next()) {
                             connection.rollback();
-                            return false;
+                            return -1;
                         }
                     }
                 }
 
-                // Step 2: Check availability while holding the lock.
+                // Step 2: Check availability.
                 if (!isSpaceAvailable(
                         connection,
                         reservation.getSpaceID(),
@@ -943,18 +966,21 @@ public class ReservationDAO {
                         reservation.getEndTime())) {
 
                     connection.rollback();
-                    return false;
+                    return -1;
                 }
 
-                // Step 3: Insert the reservation.
-                if (!addReservation(connection, reservation)) {
+                // Step 3: Insert and retrieve BookingID.
+                int bookingID = addReservation(connection, reservation);
+
+                if (bookingID <= 0) {
                     connection.rollback();
-                    return false;
+                    return -1;
                 }
 
-                // Step 4: Commit the transaction.
+                // Step 4: Commit transaction.
                 connection.commit();
-                return true;
+
+                return bookingID;
 
             } catch (SQLException e) {
                 connection.rollback();
@@ -963,8 +989,56 @@ public class ReservationDAO {
 
         } catch (SQLException e) {
             System.out.println("Error creating reservation: " + e.getMessage());
-            return false;
+            return -1;
         }
+    }
+
+    public Map<String, String> getReservationPaymentDetails(
+            int bookingID, int customerID) {
+
+        String sql =
+                "SELECT r.BookingID, r.BookingDate, r.StartTime, r.EndTime, " +
+                        "r.BookingStatus, r.PaymentStatus, r.HourlyRateAtBooking, " +
+                        "r.TotalPrice, s.SpaceType, b.BranchName " +
+                        "FROM Reservation r " +
+                        "JOIN StudySpace s ON r.SpaceID = s.SpaceID " +
+                        "JOIN HubBranch b ON s.BranchID = b.BranchID " +
+                        "WHERE r.BookingID = ? AND r.CustomerID = ?";
+
+        Map<String, String> details = new HashMap<>();
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, bookingID);
+            statement.setInt(2, customerID);
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+                    details.put("bookingID", result.getString("BookingID"));
+                    details.put("bookingDate", result.getString("BookingDate"));
+                    details.put("startTime", result.getString("StartTime"));
+                    details.put("endTime", result.getString("EndTime"));
+                    details.put("bookingStatus", result.getString("BookingStatus"));
+                    details.put("paymentStatus", result.getString("PaymentStatus"));
+                    details.put("hourlyRate", result.getString("HourlyRateAtBooking"));
+                    details.put("totalPrice", result.getString("TotalPrice"));
+                    details.put("spaceType", result.getString("SpaceType"));
+                    details.put("branchName", result.getString("BranchName"));
+
+                    return details;
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println(
+                    "Error retrieving reservation payment details: "
+                            + e.getMessage()
+            );
+        }
+
+        return null;
     }
 
 }

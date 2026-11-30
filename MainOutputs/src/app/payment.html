@@ -35,23 +35,23 @@
           </div>
           <div class="summary-row">
             <span>Branch</span>
-            <strong id="sumBranch">Ortigas Branch</strong>
+            <strong id="sumBranch">id="sumBranch"</strong>
           </div>
           <div class="summary-row">
             <span>Study Space</span>
-            <strong id="sumSpace">Quiet Desk #4</strong>
+            <strong id="sumSpace">id="sumSpace"</strong>
           </div>
           <div class="summary-row">
             <span>Date</span>
-            <strong id="sumDate">Nov 22, 2026</strong>
+            <strong id="sumDate">id="sumDate"</strong>
           </div>
           <div class="summary-row">
             <span>Time Slot</span>
-            <strong id="sumTime">1:00 PM – 4:00 PM (3 hrs)</strong>
+            <strong id="sumTime">id="sumTime"</strong>
           </div>
           <div class="summary-row">
             <span>Rate</span>
-            <span>₱150.00 / hr</span>
+            <span id="sumRate">Loading...</span>
           </div>
           <hr>
           <div class="summary-row total-row">
@@ -66,7 +66,7 @@
         <h3>Select Payment Method</h3>
 
         <p class="info-box">
-          <strong>Your reservation (#RES-1042) is already saved.</strong>
+          <strong>Your reservation (<span id="paymentResId">Loading...</span>) is already saved.</strong>
           You can pay online now via GCash, Maya, or Card—or choose <strong>Pay In-Store</strong>
           and settle at the branch counter when you arrive.
         </p>
@@ -163,7 +163,7 @@
         </div>
         <div class="summary-row">
           <span>Reservation ID</span>
-          <strong>#RES-1042</strong>
+          <strong>id="sumResId</strong>
         </div>
         <div class="summary-row">
           <span>Booking Status</span>
@@ -191,6 +191,84 @@
   </main>
 
   <script>
+    const params = new URLSearchParams(window.location.search);
+
+    const bookingID = params.get("bookingID");
+    const customerID = localStorage.getItem("customerID");
+
+    async function loadReservationDetails() {
+
+      if (!bookingID || !customerID) {
+        alert("Missing reservation information. Please log in and select a reservation.");
+        window.location.href = "menu.html";
+        return;
+      }
+
+      try {
+        const response = await fetch(
+                `http://localhost:8080/api/reservation-details?bookingID=${encodeURIComponent(bookingID)}&customerID=${encodeURIComponent(customerID)}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Unable to retrieve reservation details.");
+        }
+
+        const details = await response.json();
+
+        document.getElementById("sumResId").textContent =
+                "#" + details.bookingID;
+
+        document.getElementById("sumBranch").textContent =
+                details.branchName;
+
+        document.getElementById("sumSpace").textContent =
+                details.spaceType;
+
+        document.getElementById("sumDate").textContent =
+                new Date(details.bookingDate + "T00:00:00")
+                        .toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric"
+                        });
+
+        const formatTime = time => {
+          const [hours, minutes] = time.split(":").map(Number);
+          const date = new Date();
+          date.setHours(hours, minutes, 0, 0);
+
+          return date.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit"
+          });
+        };
+
+        const start = formatTime(details.startTime);
+        const end = formatTime(details.endTime);
+
+        const duration =
+                (Number(details.totalPrice) /
+                        Number(details.hourlyRate));
+
+        document.getElementById("sumTime").textContent =
+                `${start} – ${end} (${duration} hrs)`;
+
+        document.getElementById("sumRate").textContent =
+                `₱${Number(details.hourlyRate).toFixed(2)} / hr`;
+
+        document.getElementById("sumTotal").textContent =
+                `₱${Number(details.totalPrice).toFixed(2)}`;
+
+        document.getElementById("paymentResId").textContent =
+                "#" + details.bookingID;
+      } catch (error) {
+        console.error("Payment page error:", error);
+        alert(error.message);
+      }
+    }
+
+    loadReservationDetails();
+
     const radios = document.querySelectorAll('input[name="paymentMethod"]');
     const ewalletFields = document.getElementById('ewalletFields');
     const cardFields = document.getElementById('cardFields');

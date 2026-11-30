@@ -59,6 +59,9 @@ public class RegistrationServer {
         server.createContext("/api/customer-reservations",
                 RegistrationServer::handleGetCustomerReservations);
 
+        server.createContext("/api/reservation-details",
+                RegistrationServer::handleReservationDetails);
+
         runReservationExpirationCheck();
 
         server.start();
@@ -465,7 +468,7 @@ public class RegistrationServer {
 
             ReservationDAO reservationDAO = new ReservationDAO();
 
-            boolean success = reservationDAO.createReservation(
+            int bookingID = reservationDAO.createReservation(
                     customerID,
                     spaceID,
                     bookingDate,
@@ -473,18 +476,22 @@ public class RegistrationServer {
                     endTime
             );
 
-            if (success) {
-                sendResponse(
-                        exchange,
-                        200,
-                        "Reservation created successfully!"
+            if (bookingID > 0) {
+                String json = "{\"success\":true,\"bookingID\":" + bookingID +
+                        ",\"message\":\"Reservation created successfully!\"}";
+
+                exchange.getResponseHeaders().set(
+                        "Content-Type", "application/json; charset=UTF-8"
                 );
+
+                sendResponse(exchange, 200, json);
+
             } else {
                 sendResponse(
                         exchange,
                         400,
-                        "Reservation failed. The selected space may be unavailable, "
-                                + "the time may be invalid, or the branch may be closed."
+                        "Reservation failed. The selected space may be unavailable, " +
+                                "the time may be invalid, or the branch may be closed."
                 );
             }
 
@@ -840,6 +847,76 @@ public class RegistrationServer {
         }
     }
 
+    private static void handleReservationDetails(HttpExchange exchange)
+            throws IOException {
+
+        addCorsHeaders(exchange);
+
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            String query = exchange.getRequestURI().getRawQuery();
+
+            if (query == null) {
+                sendResponse(exchange, 400, "Missing parameters.");
+                return;
+            }
+
+            Map<String, String> params = parseFormData(query);
+
+            int bookingID = Integer.parseInt(params.get("bookingID"));
+            int customerID = Integer.parseInt(params.get("customerID"));
+
+            ReservationDAO reservationDAO = new ReservationDAO();
+
+            Map<String, String> details =
+                    reservationDAO.getReservationPaymentDetails(
+                            bookingID, customerID
+                    );
+
+            if (details == null) {
+                sendResponse(exchange, 404, "Reservation not found.");
+                return;
+            }
+
+            StringBuilder json = new StringBuilder("{");
+
+            int count = 0;
+
+            for (Map.Entry<String, String> entry : details.entrySet()) {
+
+                if (count > 0) {
+                    json.append(",");
+                }
+
+                json.append("\"")
+                        .append(jsonEscape(entry.getKey()))
+                        .append("\":\"")
+                        .append(jsonEscape(entry.getValue()))
+                        .append("\"");
+
+                count++;
+            }
+
+            json.append("}");
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type", "application/json; charset=UTF-8"
+            );
+
+            sendResponse(exchange, 200, json.toString());
+
+        } catch (NumberFormatException e) {
+            sendResponse(exchange, 400, "Invalid reservation or customer ID.");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            sendResponse(exchange, 500, "Unable to retrieve reservation details.");
+        }
+    }
 
 
 }

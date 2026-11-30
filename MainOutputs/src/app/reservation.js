@@ -758,16 +758,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             );
 
-            const message = await response.text();
+            const responseText = await response.text();
 
             if (!response.ok) {
-                throw new Error(message);
+                throw new Error(responseText);
             }
 
-            alert(message);
+            const result = JSON.parse(responseText);
 
-            // Redirect to payment page after successful reservation
-            window.location.href = "payment.html";
+            if (!result.bookingID) {
+                throw new Error("Reservation created, but Booking ID was not returned.");
+            }
+
+            window.location.href =
+                `payment.html?bookingID=${encodeURIComponent(result.bookingID)}`;
+
+            window.location.href =
+                `payment.html?bookingID=${encodeURIComponent(result.bookingID)}`;
 
         } catch (error) {
 
