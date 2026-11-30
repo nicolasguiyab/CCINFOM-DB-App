@@ -7,6 +7,7 @@ import dao.CustomerDAO;
 import dao.StudySpaceDAO;
 import dao.HubBranchDAO;
 import dao.ReservationDAO;
+import dao.AdminDAO;
 import model.Customer;
 import model.HubBranch;
 import model.StudySpace;
@@ -61,6 +62,9 @@ public class RegistrationServer {
 
         server.createContext("/api/reservation-details",
                 RegistrationServer::handleReservationDetails);
+
+        server.createContext("/api/admin-login",
+                RegistrationServer::handleAdminLogin);
 
         runReservationExpirationCheck();
 
@@ -915,6 +919,47 @@ public class RegistrationServer {
         } catch (Exception e) {
             e.printStackTrace();
             sendResponse(exchange, 500, "Unable to retrieve reservation details.");
+        }
+    }
+
+    private static void handleAdminLogin(HttpExchange exchange)
+            throws IOException {
+
+        if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
+            sendResponse(exchange, 405, "Method not allowed");
+            return;
+        }
+
+        String requestBody = new String(
+                exchange.getRequestBody().readAllBytes(),
+                StandardCharsets.UTF_8
+        );
+
+        Map<String, String> formData = parseFormData(requestBody);
+
+        String username = formData.get("username");
+        String password = formData.get("password");
+
+        if (username == null || password == null) {
+            sendResponse(exchange, 400, "Missing username or password");
+            return;
+        }
+
+        AdminDAO adminDAO = new AdminDAO();
+
+        boolean authenticated =
+                adminDAO.authenticateAdmin(username, password);
+
+        exchange.getResponseHeaders().set(
+                "Content-Type", "application/json; charset=UTF-8"
+        );
+
+        if (authenticated) {
+            sendResponse(exchange, 200,
+                    "{\"success\":true,\"message\":\"Login successful\"}");
+        } else {
+            sendResponse(exchange, 401,
+                    "{\"success\":false,\"message\":\"Invalid username or password\"}");
         }
     }
 
