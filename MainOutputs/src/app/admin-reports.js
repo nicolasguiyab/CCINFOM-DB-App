@@ -3,8 +3,12 @@ const API_URL = "http://localhost:8080/api/admin-reports";
 
 document.addEventListener("DOMContentLoaded", () => {
     const generateButton = document.getElementById("generateReportButton");
+    const exportExcelButton = document.getElementById("exportExcelButton");
+    const exportPDFButton = document.getElementById("exportPDFButton");
 
     generateButton.addEventListener("click", generateReport);
+    exportExcelButton.addEventListener("click", exportReportToCSV);
+    exportPDFButton.addEventListener("click", exportReportToPDF);
 });
 
 async function generateReport() {
@@ -205,3 +209,178 @@ function formatCurrency(amount) {
         maximumFractionDigits: 2
     });
 }
+
+
+document.addEventListener("DOMContentLoaded", () => {
+    const exportExcelButton = document.getElementById("exportExcelButton");
+
+    exportExcelButton.addEventListener("click", exportReportToCSV);
+});
+
+function exportReportToCSV() {
+    const table = document.querySelector(".table-container table");
+
+    if (!table || !table.querySelector("tbody tr")) {
+        alert("Generate a report before exporting.");
+        return;
+    }
+
+    const rows = Array.from(table.querySelectorAll("tr"));
+
+    const csvContent = rows.map(row => {
+        const cells = Array.from(row.querySelectorAll("th, td"));
+
+        return cells.map(cell => {
+            const value = cell.textContent.trim().replace(/"/g, '""');
+            return `"${value}"`;
+        }).join(",");
+    }).join("\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], {
+        type: "text/csv;charset=utf-8;"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const reportTitle =
+        document.getElementById("reportTitle").textContent
+            .toLowerCase()
+            .replace(/\s+/g, "-");
+
+    link.href = url;
+    link.download = `${reportTitle}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+}
+
+
+function exportReportToPDF() {
+    const reportTitle = document.getElementById("reportTitle").textContent;
+    const table = document.querySelector(".table-container table");
+
+    if (!table || !table.querySelector("tbody tr")) {
+        alert("Generate a report before exporting.");
+        return;
+    }
+
+    const startDate = document.getElementById("startDate").value;
+    const endDate = document.getElementById("endDate").value;
+
+    const summaryCards = document.querySelectorAll(".report-cards .dashboard-card");
+
+    let summaryHTML = "";
+
+    summaryCards.forEach(card => {
+        const label = card.querySelector("h3").textContent;
+        const value = card.querySelector("p").textContent;
+
+        summaryHTML += `
+            <div class="summary-card">
+                <strong>${label}</strong>
+                <p>${value}</p>
+            </div>
+        `;
+    });
+
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+        alert("Please allow pop-ups to export the PDF.");
+        return;
+    }
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${reportTitle}</title>
+
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    color: #222;
+                }
+
+                h1 {
+                    margin-bottom: 5px;
+                }
+
+                .date-range {
+                    color: #666;
+                    margin-bottom: 25px;
+                }
+
+                .summary {
+                    display: grid;
+                    grid-template-columns: repeat(4, 1fr);
+                    gap: 12px;
+                    margin-bottom: 30px;
+                }
+
+                .summary-card {
+                    border: 1px solid #ddd;
+                    padding: 12px;
+                    border-radius: 6px;
+                }
+
+                .summary-card p {
+                    font-size: 18px;
+                    font-weight: bold;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 11px;
+                }
+
+                th, td {
+                    border: 1px solid #ddd;
+                    padding: 8px;
+                    text-align: left;
+                    overflow-wrap: anywhere;
+                }
+
+                th {
+                    background: #eee;
+                }
+
+                @media print {
+                    body {
+                        padding: 0;
+                    }
+                }
+            </style>
+        </head>
+
+        <body>
+            <h1>StudyHub - ${reportTitle}</h1>
+
+            <p class="date-range">
+                Date Range: ${startDate} to ${endDate}
+            </p>
+
+            <div class="summary">
+                ${summaryHTML}
+            </div>
+
+            ${table.outerHTML}
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+
+    printWindow.onload = () => {
+        printWindow.focus();
+        printWindow.print();
+    };
+}
+
+
