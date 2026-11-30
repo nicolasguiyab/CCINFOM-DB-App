@@ -307,16 +307,12 @@
       let statusLabel = 'Unpaid — Pay In-Store';
       let subtitle = 'Your reservation is active! Present your Reference ID at the counter when you arrive, or pay online anytime from the Main Menu.';
 
-      if (selected === 'ewallet') {
-        title = 'Payment Successful!';
-        methodLabel = document.getElementById('walletProvider').value;
-        statusLabel = 'Paid';
-        subtitle = 'Your study space reservation is confirmed and paid.';
-      } else if (selected === 'card') {
-        title = 'Payment Successful!';
-        methodLabel = 'Credit / Debit Card';
-        statusLabel = 'Paid';
-        subtitle = 'Your study space reservation is confirmed and paid.';
+      if (selected === 'ewallet' || selected === 'card') {
+        alert(
+                "Online payment is not yet available. " +
+                "Please choose Pay In-Store for now."
+        );
+        return;
       }
 
       document.getElementById('receiptTitle').textContent = title;
