@@ -931,50 +931,82 @@ public class RegistrationServer {
         }
     }
 
+
     private static void handleAdminLogin(HttpExchange exchange)
             throws IOException {
 
-        if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
+        // Allow requests from the IntelliJ preview server
+        addCorsHeaders(exchange);
+
+        // Handle browser preflight requests
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
             sendResponse(exchange, 405, "Method not allowed");
             return;
         }
 
-        String requestBody = new String(
-                exchange.getRequestBody().readAllBytes(),
-                StandardCharsets.UTF_8
-        );
+        try {
+            String requestBody = new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
 
-        Map<String, String> formData = parseFormData(requestBody);
+            Map<String, String> formData = parseFormData(requestBody);
 
-        String username = formData.get("username");
-        String password = formData.get("password");
+            String username = formData.get("username");
+            String password = formData.get("password");
 
-        if (username == null || password == null) {
-            sendResponse(exchange, 400, "Missing username or password");
-            return;
-        }
+            if (username == null || password == null
+                    || username.isBlank() || password.isBlank()) {
 
-        AdminDAO adminDAO = new AdminDAO();
+                exchange.getResponseHeaders().set(
+                        "Content-Type", "application/json; charset=UTF-8"
+                );
 
-        boolean authenticated =
-                adminDAO.authenticateAdmin(username, password);
+                sendResponse(exchange, 400,
+                        "{\"success\":false,\"message\":\"Missing username or password\"}");
+                return;
+            }
 
-        exchange.getResponseHeaders().set(
-                "Content-Type", "application/json; charset=UTF-8"
-        );
+            AdminDAO adminDAO = new AdminDAO();
 
-        if (authenticated) {
-            sendResponse(exchange, 200,
-                    "{\"success\":true,\"message\":\"Login successful\"}");
-        } else {
-            sendResponse(exchange, 401,
-                    "{\"success\":false,\"message\":\"Invalid username or password\"}");
+            boolean authenticated =
+                    adminDAO.authenticateAdmin(username, password);
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type", "application/json; charset=UTF-8"
+            );
+
+            if (authenticated) {
+                sendResponse(exchange, 200,
+                        "{\"success\":true,\"message\":\"Login successful\"}");
+            } else {
+                sendResponse(exchange, 401,
+                        "{\"success\":false,\"message\":\"Invalid username or password\"}");
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            exchange.getResponseHeaders().set(
+                    "Content-Type", "application/json; charset=UTF-8"
+            );
+
+            sendResponse(exchange, 500,
+                    "{\"success\":false,\"message\":\"Server error during admin login\"}");
         }
     }
 
 
+
     private static void handleAdminDashboard(HttpExchange exchange)
             throws IOException {
+
+        addCorsHeaders(exchange);
 
         if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
             sendResponse(exchange, 405, "Method not allowed");

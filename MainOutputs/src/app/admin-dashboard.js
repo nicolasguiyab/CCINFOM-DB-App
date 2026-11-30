@@ -6,7 +6,9 @@ document.addEventListener("DOMContentLoaded", () => {
     async function loadDashboard() {
 
         try {
-            const response = await fetch("/api/admin-dashboard");
+            const response = await fetch(
+                "http://localhost:8080/api/admin-dashboard"
+            );
 
             if (!response.ok) {
                 throw new Error("Failed to retrieve dashboard data.");
