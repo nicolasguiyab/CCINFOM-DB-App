@@ -225,26 +225,28 @@ public class ReservationDAO {
         return false;
     }
 
-    public boolean cancelReservation(int bookingID) {
+    public boolean cancelReservation(int bookingID, int customerID) {
 
         String sql = "UPDATE Reservation " +
                 "SET BookingStatus = 'Cancelled' " +
                 "WHERE BookingID = ? " +
-                "AND BookingStatus IN ('PENDING', 'CONFIRMED')";
+                "AND CustomerID = ? " +
+                "AND LOWER(BookingStatus) IN ('pending', 'confirmed')";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, bookingID);
+            statement.setInt(2, customerID);
 
-            int rowUpdated = statement.executeUpdate();
+            int rowsUpdated = statement.executeUpdate();
 
-            if (rowUpdated > 0) {
-                System.out.println("Reservation cancelled successfully");
+            if (rowsUpdated > 0) {
+                System.out.println("Reservation cancelled successfully.");
                 return true;
-            } else {
-                System.out.println("Reservation cannot be cancelled or does not exist");
             }
+
+            System.out.println("Reservation cannot be cancelled or does not belong to this customer.");
 
         } catch (SQLException e) {
             System.out.println("Error cancelling reservation: " + e.getMessage());
@@ -320,13 +322,19 @@ public class ReservationDAO {
             return -1;
         }
 
-        // Step 2: Check whether the customer exists.
+        // Step 2: Retrieve and validate the customer.
         CustomerDAO customerDAO = new CustomerDAO();
 
-        if (!customerDAO.customerExists(customerID)) {
+        model.Customer customer =
+                customerDAO.searchCustomerByID(customerID);
+
+        if (customer == null) {
             System.out.println("Customer ID does not exist.");
             return -1;
         }
+
+        boolean isStudent =
+                "Student".equalsIgnoreCase(customer.getCustomerType());
 
         // Step 3: Check whether the study space exists.
         StudySpaceDAO studySpaceDAO = new StudySpaceDAO();
@@ -351,7 +359,8 @@ public class ReservationDAO {
         //removed step 4: check availability
 
         // Step 5: Retrieve the discounted hourly rate.
-        BigDecimal hourlyRate = studySpaceDAO.getHourlyRate(spaceID);
+        BigDecimal hourlyRate =
+                studySpaceDAO.getHourlyRate(spaceID, isStudent);
 
         if (hourlyRate == null) {
             System.out.println("Unable to retrieve the hourly rate.");

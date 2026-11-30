@@ -4,6 +4,7 @@ import database.DatabaseConnection;
 import model.StudySpace;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -53,7 +54,7 @@ public class StudySpaceDAO {
         return spaces;
     }
 
-    public BigDecimal getHourlyRate(int spaceID) {
+    public BigDecimal getHourlyRate(int spaceID, boolean isStudent) {
 
         String sql = "SELECT HourlyRate, DiscountPercent " +
                 "FROM StudySpace WHERE SpaceID = ?";
@@ -66,13 +67,30 @@ public class StudySpaceDAO {
             try (ResultSet result = statement.executeQuery()) {
 
                 if (result.next()) {
-                    BigDecimal hourlyRate = result.getBigDecimal("HourlyRate");
 
-                    BigDecimal discountPercent = result.getBigDecimal("DiscountPercent");
+                    BigDecimal hourlyRate =
+                            result.getBigDecimal("HourlyRate");
 
-                    return hourlyRate.multiply(BigDecimal.ONE.subtract(discountPercent.divide(new BigDecimal("100"))));
+                    BigDecimal discountPercent =
+                            result.getBigDecimal("DiscountPercent");
+
+                    // Only students receive the discount
+                    if (isStudent && discountPercent != null) {
+                        hourlyRate = hourlyRate.multiply(
+                                BigDecimal.ONE.subtract(
+                                        discountPercent.divide(
+                                                new BigDecimal("100"),
+                                                4,
+                                                RoundingMode.HALF_UP
+                                        )
+                                )
+                        );
+                    }
+
+                    return hourlyRate.setScale(2, RoundingMode.HALF_UP);
                 }
             }
+
         } catch (SQLException e) {
             System.out.println("Error retrieving hourly rate: " + e.getMessage());
         }

@@ -83,6 +83,9 @@ public class RegistrationServer {
         server.createContext("/api/admin-add-study-space",
                 RegistrationServer::handleAddStudySpace);
 
+        server.createContext("/api/cancel-reservation",
+                RegistrationServer::handleCancelReservation);
+
         server.createContext("/", RegistrationServer::handleStaticFiles);
 
         runReservationExpirationCheck();
@@ -1632,5 +1635,52 @@ public class RegistrationServer {
         }
     }
 
+    private static void handleCancelReservation(HttpExchange exchange)
+            throws IOException {
+
+        addCorsHeaders(exchange);
+
+        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+
+        if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
+            sendResponse(exchange, 405, "Method not allowed.");
+            return;
+        }
+
+        try {
+            String requestBody = new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+
+            Map<String, String> data = parseFormData(requestBody);
+
+            int bookingID = Integer.parseInt(data.get("bookingID"));
+            int customerID = Integer.parseInt(data.get("customerID"));
+
+            ReservationDAO reservationDAO = new ReservationDAO();
+
+            boolean cancelled = reservationDAO.cancelReservation(
+                    bookingID, customerID
+            );
+
+            if (cancelled) {
+                sendResponse(exchange, 200,
+                        "{\"success\":true,\"message\":\"Reservation cancelled successfully.\"}");
+            } else {
+                sendResponse(exchange, 400,
+                        "{\"success\":false,\"message\":\"Reservation cannot be cancelled.\"}");
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            sendResponse(exchange, 500,
+                    "{\"success\":false,\"message\":\"An error occurred while cancelling the reservation.\"}");
+        }
+    }
 
 }

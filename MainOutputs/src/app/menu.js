@@ -163,19 +163,102 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
 
                     <td>
-                        ${
+    ${
                 canPay
                     ? `<a href="payment.html?bookingID=${encodeURIComponent(bookingID)}"
-                                      class="btn btn-sm btn-primary">
-                                      Pay Online
-                                   </a>`
-                    : '<span class="muted">—</span>'
+                  class="btn btn-sm btn-primary">
+                  Pay Online
+               </a>`
+                    : ''
             }
-                    </td>
+
+    ${
+                ["pending", "confirmed"].includes(
+                    String(bookingStatus).toLowerCase()
+                )
+                    ? `<button
+                    type="button"
+                    class="btn btn-sm btn-danger cancel-reservation-btn"
+                    data-booking-id="${bookingID}">
+                    Cancel
+               </button>`
+                    : ''
+            }
+
+    ${
+                !canPay &&
+                !["pending", "confirmed"].includes(
+                    String(bookingStatus).toLowerCase()
+                )
+                    ? '<span class="muted">—</span>'
+                    : ''
+            }
+</td>
                 </tr>
             `;
 
         }).join("");
+
+        // Cancel a customer's reservation
+        tableBody.addEventListener("click", async (event) => {
+
+            const button = event.target.closest(".cancel-reservation-btn");
+
+            if (!button) {
+                return;
+            }
+
+            const bookingID = button.dataset.bookingId;
+
+            const confirmed = confirm(
+                `Are you sure you want to cancel reservation #RES-${bookingID}?`
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+
+                button.disabled = true;
+                button.textContent = "Cancelling...";
+
+                const response = await fetch(
+                    "http://localhost:8080/api/cancel-reservation",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/x-www-form-urlencoded"
+                        },
+                        body: new URLSearchParams({
+                            bookingID: bookingID,
+                            customerID: customerID
+                        })
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Unable to cancel reservation."
+                    );
+                }
+
+                alert("Reservation cancelled successfully!");
+
+                await loadCustomerReservations();
+
+            } catch (error) {
+
+                console.error("Cancellation error:", error);
+
+                alert(error.message);
+
+                button.disabled = false;
+                button.textContent = "Cancel";
+            }
+        });
 
         // Find the next upcoming reservation
         const today = new Date();

@@ -6,20 +6,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const calendarDays = document.getElementById("calendarDays");
     const monthYear = document.getElementById("monthYear");
-    prevMonth.addEventListener("click", () => {
-
+    const prevMonthButton = document.getElementById("prevMonth");
+    const nextMonthButton = document.getElementById("nextMonth");
+    prevMonthButton.addEventListener("click", () => {
+        currentDate.setDate(1);
         currentDate.setMonth(currentDate.getMonth() - 1);
 
+        generateCalendar();
         loadMonthlyReservations();
-
     });
 
-    nextMonth.addEventListener("click", () => {
-
+    nextMonthButton.addEventListener("click", () => {
+        currentDate.setDate(1);
         currentDate.setMonth(currentDate.getMonth() + 1);
 
+        generateCalendar();
         loadMonthlyReservations();
-
     });
 
     const reservationDate = document.getElementById("reservationDate");
@@ -248,16 +250,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-
-    prevMonth.addEventListener("click", () => {
-        currentDate.setMonth(currentDate.getMonth() - 1);
-        generateCalendar();
-    });
-
-    nextMonth.addEventListener("click", () => {
-        currentDate.setMonth(currentDate.getMonth() + 1);
-        generateCalendar();
-    });
 
     // =====================================
     // TIME VALIDATION AND PRICE CALCULATION
